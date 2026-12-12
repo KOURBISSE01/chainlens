@@ -1,0 +1,492 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[french]{babel}
+\usepackage[margin=1.9cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{enumitem}
+\usepackage{titlesec}
+\usepackage[hidelinks]{hyperref}
+\setlist{nosep,leftmargin=*}
+\titleformat{\section}{\large\bfseries\color{blue!55!black}}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\normalsize\bfseries\color{blue!45!black}}{\thesubsection}{0.5em}{}
+\lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
+  columns=fullflexible,keepspaces=true,showstringspaces=false,
+  backgroundcolor=\color{gray!8},keywordstyle=\color{blue!70!black},
+  commentstyle=\color{green!40!black},stringstyle=\color{red!55!black}}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{3pt}
+\setlength{\emergencystretch}{3em}
+\tolerance=3000
+
+\title{\textbf{Projet 33 --- Explorateur de blockchain\\ pour un réseau de test}\\[6pt]
+\large Architecture technique complète et plan de réalisation}
+\author{Master DSBD \& IA --- Sécurité de données et Blockchain}
+\date{}
+
+\begin{document}
+\maketitle
+\hrule
+\vspace{4pt}
+
+\section{Contexte et objectifs}
+Le projet consiste à construire un \textbf{explorateur de blockchain} (type Etherscan simplifié) pour un \textbf{réseau de test EVM} (Anvil/Hardhat local, chainId 31337, ou Sepolia). L'explorateur \textbf{indexe} la chaîne dans une base relationnelle, expose une \textbf{API} de recherche et de filtrage, et propose un \textbf{frontend React} avec mise à jour temps réel.
+
+\textbf{Cahier des charges (4 fonctionnalités imposées) :}
+\begin{enumerate}[label=\textbf{F\arabic*.}]
+\item Indexation des blocs, transactions et événements de contrats.
+\item Recherche par numéro de bloc, empreinte de transaction (hash) ou adresse.
+\item Affichage des frais, du statut et des confirmations d'une transaction.
+\item Filtrage des événements par contrat et mise à jour de l'index à l'arrivée de nouveaux blocs.
+\end{enumerate}
+
+\section{Périmètre fonctionnel --- traçabilité}
+\begin{center}\small
+\begin{tabular}{p{1.1cm}p{6.2cm}p{7.4cm}}
+\toprule
+\textbf{Exig.} & \textbf{Fonctionnalité} & \textbf{Module / livrable}\\
+\midrule
+F1 & Indexation blocs / tx / événements & Service \texttt{indexer} + tables PostgreSQL\\
+F2 & Recherche bloc / hash / adresse & Endpoint \texttt{/api/search} + page React\\
+F3 & Frais, statut, confirmations & Endpoint \texttt{/api/txs/:hash} + page Transaction\\
+F4 & Filtre événements par contrat + live & \texttt{/api/contracts/:addr/events} + WebSocket + page Événements\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Exigences non fonctionnelles}
+\begin{itemize}
+\item \textbf{Idempotence} : ré-indexer un bloc ne crée pas de doublons (upserts + clés uniques).
+\item \textbf{Robustesse aux réorganisations} (reorg) : indexer avec un tampon de $N$ confirmations et détecter les \textit{parent hash} incohérents.
+\item \textbf{Reprise} : redémarrage sans perte grâce à une table d'état (\texttt{indexer\_state}).
+\item \textbf{Performance} : pagination, index SQL sur les colonnes de recherche, cache court (Redis optionnel).
+\item \textbf{Temps réel} : notification des nouveaux blocs/tx/événements via WebSocket.
+\item \textbf{Portabilité} : tout démarre via \texttt{docker compose up}.
+\end{itemize}
+
+\section{Vue d'ensemble de l'architecture}
+\begin{lstlisting}
+                    +-------------------------------+
+                    |   Reseau de test EVM          |
+                    |   Anvil / Hardhat (31337)     |
+                    |   + contrat ExplorerDemo      |
+                    +---------------+---------------+
+                                    | JSON-RPC (HTTP + WS)
+                                    v
+                    +-------------------------------+
+                    |         INDEXEUR (TS)         |
+                    |  watchBlocks / getBlockReceipts|
+                    |  parseEventLogs (ABI)         |
+                    |  gestion reorg + backfill     |
+                    +---------------+---------------+
+                                    | SQL (UPSERT)
+                                    v
+                    +-------------------------------+
+                    |         PostgreSQL            |
+                    | blocks | txs | events | state |
+                    +---------------+---------------+
+                          |                         |
+                          | lecture                 | NOTIFY (option)
+                          v                         v
+                    +-------------------------------+
+                    |        API REST + WebSocket   |
+                    |  search / stats / events      |
+                    +---------------+---------------+
+                                    | HTTPS / WSS
+                                    v
+                    +-------------------------------+
+                    |     Frontend React (Vite)     |
+                    |  Dashboard | Bloc | Tx | Addr |
+                    |  Contrats | Evenements (live) |
+                    +-------------------------------+
+\end{lstlisting}
+
+\section{Choix techniques}
+\begin{center}\small
+\begin{tabular}{p{3.2cm}p{5.2cm}p{6.6cm}}
+\toprule
+\textbf{Couche} & \textbf{Technologie} & \textbf{Justification}\\
+\midrule
+Réseau de test & Anvil (Foundry) ou Hardhat node & Démarrage instantané, RPC standard, chainId 31337\\
+Contrat + déploiement & Solidity 0.8.24 + Hardhat/Foundry & Génère des événements à indexer\\
+Accès chaîne & \texttt{viem} (TypeScript) & API typée, \texttt{watchBlocks}, \texttt{getBlockReceipts}, \texttt{parseEventLogs}\\
+Indexeur & Node.js 20 + TypeScript & Même langage que le front, écosystème EVM\\
+Base de données & PostgreSQL 16 & Requêtes relationnelles + \texttt{JSONB} pour les args d'événements\\
+Cache (option) & Redis 7 & Cache des stats / throttling\\
+API & Fastify (ou NestJS) & Rapide, plugins WS, validation JSON Schema\\
+Temps réel & WebSocket (\texttt{@fastify/websocket}) & Push des nouveaux blocs / événements\\
+Frontend & React 18 + Vite + TypeScript & Demandé par l'énoncé\\
+Données front & TanStack Query + React Router & Cache, invalidation sur événement WS\\
+UI & Tailwind CSS + shadcn/ui & Rapidité, composants accessibles\\
+Conteneurisation & Docker + docker compose & Reproductibilité\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Réseau de test et contrat d'exemple}
+Un contrat \texttt{ExplorerDemo} sert de source d'événements (création/vente d'articles, notes) et un script \texttt{seed} génère du trafic pour peupler l'explorateur.
+
+\begin{lstlisting}
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract ExplorerDemo {
+    event ItemCreated(uint256 indexed id, address indexed owner,
+                      string name, uint256 price);
+    event ItemSold(uint256 indexed id, address indexed buyer, uint256 price);
+    event Note(string message);
+
+    uint256 public nextId = 1;
+    mapping(uint256 => address) public ownerOf;
+    mapping(uint256 => uint256) public priceOf;
+
+    function createItem(string calldata name, uint256 price) external {
+        uint256 id = nextId++;
+        ownerOf[id] = msg.sender;
+        priceOf[id] = price;
+        emit ItemCreated(id, msg.sender, name, price);
+    }
+
+    function buyItem(uint256 id) external payable {
+        require(msg.value == priceOf[id], "bad price");
+        address seller = ownerOf[id];
+        ownerOf[id] = msg.sender;
+        emit ItemSold(id, msg.sender, msg.value);
+        (bool ok, ) = seller.call{value: msg.value}("");
+        require(ok, "transfer failed");
+    }
+
+    function note(string calldata message) external {
+        emit Note(message);
+    }
+}
+\end{lstlisting}
+
+\section{Indexeur --- pipeline}
+\subsection*{Boucle principale}
+\begin{enumerate}
+\item Lire \texttt{last\_indexed\_block} dans \texttt{indexer\_state} (reprise) ; sinon \texttt{START\_BLOCK}.
+\item Récupérer \texttt{head = eth\_blockNumber}.
+\item \textbf{Backfill} : pour $b$ de \texttt{last+1} à \texttt{head} : \texttt{getBlock($b$, includeTransactions)} puis \texttt{getBlockReceipts($b$)}.
+\item Pour chaque receipt : statut, \texttt{gasUsed}, \texttt{effectiveGasPrice}, \texttt{logs}. Décoder les logs connus via \texttt{parseEventLogs(abi)}.
+\item Transaction SQL : upsert \texttt{blocks}, \texttt{transactions}, \texttt{events} ; mettre à jour \texttt{indexer\_state} ; commit.
+\item \textbf{Live} : \texttt{watchBlocks(\{emitMissed:true, onBlock\})} pour la suite ; \texttt{emitMissed} évite les trous.
+\item \textbf{Reorg} : si \texttt{block.parentHash} $\ne$ hash du bloc $b-1$ stocké, supprimer tous les blocs $\ge b$ (cascade) et ré-indexer depuis le point de fourche.
+\item Ne marquer « finalisé » qu'après \texttt{CONFIRMATIONS} blocs (ex. 12 en test).
+\end{enumerate}
+
+\subsection*{Extrait TypeScript (viem)}
+\begin{lstlisting}
+import { createPublicClient, http, parseEventLogs } from "viem";
+import { anvil } from "viem/chains";
+import { explorerDemoAbi } from "./abi";
+
+const client = createPublicClient({
+  chain: anvil,
+  transport: http(process.env.RPC_URL),
+});
+
+async function indexBlock(n: bigint) {
+  const block = await client.getBlock({ blockNumber: n, includeTransactions: true });
+  const receipts = await client.getBlockReceipts({ blockNumber: n });
+
+  // Upsert bloc + transactions
+  await db.tx(async (t) => {
+    await t.upsertBlock(block);
+    for (const rx of receipts) {
+      await t.upsertTransaction(rx, block);
+      const events = parseEventLogs({ abi: explorerDemoAbi, logs: rx.logs });
+      for (const ev of events) await t.upsertEvent(ev, block, rx);
+    }
+    await t.setStateLastIndexed(n);
+  });
+}
+
+export function startLive() {
+  return client.watchBlocks({
+    emitMissed: true,
+    includeTransactions: true,
+    onBlock: (b) => indexBlock(b.number),
+  });
+}
+\end{lstlisting}
+
+\subsection*{Règle confirmations / frais}
+\begin{itemize}
+\item \textbf{Confirmations} $= \text{head} - \text{blockNumber} + 1$.
+\item \textbf{Frais} $= \text{gasUsed} \times \text{effectiveGasPrice}$ (EIP-1559), affichés en ETH et gwei.
+\item \textbf{Statut} : \texttt{receipt.status} $\in$ \{\texttt{success}, \texttt{reverted}\}.
+\end{itemize}
+
+\section{Base de données (PostgreSQL)}
+\begin{lstlisting}
+CREATE TABLE blocks (
+  number          BIGINT PRIMARY KEY,
+  hash            CHAR(66) NOT NULL UNIQUE,
+  parent_hash     CHAR(66) NOT NULL,
+  timestamp       TIMESTAMPTZ NOT NULL,
+  miner           CHAR(42),
+  gas_used        NUMERIC NOT NULL,
+  gas_limit       NUMERIC NOT NULL,
+  base_fee_gwei   NUMERIC,
+  tx_count        INT NOT NULL DEFAULT 0,
+  indexed_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE transactions (
+  hash              CHAR(66) PRIMARY KEY,
+  block_number      BIGINT NOT NULL REFERENCES blocks(number) ON DELETE CASCADE,
+  tx_index          INT NOT NULL,
+  from_address      CHAR(42) NOT NULL,
+  to_address        CHAR(42),
+  value_wei         NUMERIC NOT NULL,
+  gas_limit         NUMERIC,
+  gas_used          NUMERIC,
+  effective_gas_gwei NUMERIC,
+  fee_wei           NUMERIC,
+  nonce             BIGINT,
+  status            TEXT NOT NULL,          -- success | reverted
+  contract_created  CHAR(42),
+  input             TEXT,
+  indexed_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_tx_from  ON transactions(from_address);
+CREATE INDEX idx_tx_to    ON transactions(to_address);
+CREATE INDEX idx_tx_block ON transactions(block_number);
+
+CREATE TABLE events (
+  id              BIGSERIAL PRIMARY KEY,
+  block_number    BIGINT NOT NULL REFERENCES blocks(number) ON DELETE CASCADE,
+  block_hash      CHAR(66) NOT NULL,
+  tx_hash         CHAR(66) NOT NULL,
+  log_index       INT NOT NULL,
+  address         CHAR(42) NOT NULL,        -- contrat emetteur
+  event_name      TEXT NOT NULL,
+  signature       TEXT,
+  args            JSONB NOT NULL DEFAULT '{}',
+  removed         BOOLEAN NOT NULL DEFAULT false,
+  UNIQUE (block_hash, tx_hash, log_index)
+);
+CREATE INDEX idx_ev_contract ON events(address);
+CREATE INDEX idx_ev_name     ON events(event_name);
+CREATE INDEX idx_ev_block    ON events(block_number);
+CREATE INDEX idx_ev_args     ON events USING GIN (args);
+
+CREATE TABLE contracts (
+  address      CHAR(42) PRIMARY KEY,
+  name         TEXT,
+  abi          JSONB,
+  verified     BOOLEAN NOT NULL DEFAULT false,
+  first_block  BIGINT
+);
+
+CREATE TABLE indexer_state (
+  id                  INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
+  chain_id            BIGINT NOT NULL,
+  last_indexed_block  BIGINT NOT NULL DEFAULT -1,
+  last_finalized_block BIGINT NOT NULL DEFAULT -1,
+  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+\end{lstlisting}
+
+\section{API REST + WebSocket}
+\begin{center}\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{5.9cm}>{\raggedright\arraybackslash}p{2.2cm}>{\raggedright\arraybackslash}p{6.6cm}}
+\toprule
+\textbf{Endpoint} & \textbf{Méthode} & \textbf{Rôle}\\
+\midrule
+\texttt{/api/health} & GET & État API + dernier bloc indexé\\
+\texttt{/api/stats} & GET & Nb blocs/tx/contrats, \texttt{head}, \texttt{finalized}\\
+\texttt{/api/search?q=} & GET & Détecte bloc (chiffres), hash (0x+64), adresse (0x+40)\\
+\texttt{/api/blocks} & GET & Liste paginée (\texttt{page}, \texttt{limit})\\
+\texttt{/api/blocks/:number} & GET & Détail bloc + compteur tx\\
+\texttt{/api/txs/:hash} & GET & Frais, statut, confirmations, logs décodés\\
+\texttt{/api/address/:addr} & GET & Résumé : nb tx, solde (RPC), contrats\\
+\texttt{/api/address/:addr/transactions} & GET & Historique paginé\\
+\texttt{/api/contracts} & GET & Contrats connus (dont ABI)\\
+\texttt{/api/contracts/:addr/events} & GET & Filtre \texttt{eventName, fromBlock, toBlock}\\
+\texttt{/ws} & WS & Push : \texttt{newBlock}, \texttt{newTx}, \texttt{newEvent}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Détection de recherche}
+\begin{lstlisting}
+function classify(q) {
+  if (/^\d+$/.test(q)) return { type: "block", value: BigInt(q) };
+  if (/^0x[0-9a-fA-F]{64}$/.test(q)) return { type: "tx", value: q.toLowerCase() };
+  if (/^0x[0-9a-fA-F]{40}$/.test(q)) return { type: "address", value: q.toLowerCase() };
+  return { type: "invalid" };
+}
+\end{lstlisting}
+
+\subsection*{Réponse type d'une transaction (F3)}
+\begin{lstlisting}
+GET /api/txs/0xabc...  ->  200
+{
+  "hash": "0xabc...", "blockNumber": 42, "status": "success",
+  "from": "0x..", "to": "0x..",
+  "feeEth": "0.000210", "feeGwei": 210.0,
+  "gasUsed": 21000, "effectiveGasPriceGwei": 10.0,
+  "confirmations": 18,
+  "logs": [ { "eventName": "ItemCreated", "args": { "id": "1", ... } } ]
+}
+\end{lstlisting}
+
+\section{Frontend React}
+\begin{center}\small
+\begin{tabular}{p{4.4cm}p{9.6cm}}
+\toprule
+\textbf{Route} & \textbf{Contenu}\\
+\midrule
+\texttt{/} & Dashboard : stats, derniers blocs/tx, indicateur \textit{Live}\\
+\texttt{/block/:number} & Détail bloc + liste des transactions\\
+\texttt{/tx/:hash} & Frais, statut (badge), confirmations, logs décodés\\
+\texttt{/address/:addr} & Résumé + historique des transactions\\
+\texttt{/contracts} & Contrats indexés\\
+\texttt{/contracts/:addr} & Événements + filtres (nom, plage de blocs), live\\
+\texttt{/search} & Résultat de \texttt{/api/search} (redirection intelligente)\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\subsection*{Composants clés}
+\texttt{SearchBar}, \texttt{StatCard}, \texttt{BlockTable}, \texttt{TxTable}, \texttt{StatusBadge}, \texttt{FeeDisplay}, \texttt{ConfirmationsCounter}, \texttt{EventTable} (filtres), \texttt{LiveIndicator}.
+
+\subsection*{Mise à jour temps réel}
+\begin{lstlisting}
+// WebSocket -> invalidation TanStack Query
+useEffect(() => {
+  const ws = new WebSocket(import.meta.env.VITE_WS_URL);
+  ws.onmessage = (e) => {
+    const { type } = JSON.parse(e.data);
+    if (type === "newBlock") queryClient.invalidateQueries(["blocks"]);
+    if (type === "newEvent") queryClient.invalidateQueries(["events"]);
+  };
+  return () => ws.close();
+}, []);
+\end{lstlisting}
+
+\section{Flux détaillés}
+\textbf{(a) Arrivée d'un bloc} : Anvil émet un bloc $\to$ \texttt{watchBlocks} déclenche \texttt{indexBlock} $\to$ upserts + décodage logs $\to$ \texttt{indexer\_state} mis à jour $\to$ WS diffuse \texttt{newBlock} $\to$ le front invalide la liste.
+
+\textbf{(b) Recherche} : l'utilisateur saisit \texttt{0x...} $\to$ \texttt{/api/search} classifie $\to$ redirige vers \texttt{/tx/:hash}, \texttt{/block/:n} ou \texttt{/address/:a}.
+
+\textbf{(c) Filtre événements} : sélection d'un contrat + nom d'événement + plage de blocs $\to$ \texttt{GET /contracts/:addr/events} (SQL filtré sur \texttt{address}, \texttt{event\_name}, \texttt{block\_number}) $\to$ tableau paginé, rafraîchi par WS.
+
+\section{Arborescence du monorepo}
+\begin{lstlisting}
+projet33-explorer/
+  contracts/                 # Hardhat/Foundry
+    src/ExplorerDemo.sol
+    script/deploy.ts
+    script/seed.ts
+  indexer/
+    src/index.ts             # boucle + watchBlocks
+    src/decoder.ts           # parseEventLogs, ABIs
+    src/reorg.ts
+    src/db.ts               # Prisma/pg
+  api/
+    src/server.ts            # Fastify + routes + ws
+    src/routes/{blocks,txs,address,contracts,search}.ts
+  web/                       # React + Vite
+    src/pages/{Dashboard,Block,Tx,Address,Contracts,Events}.tsx
+    src/components/*
+    src/lib/{api,query,ws}.ts
+  db/
+    schema.sql
+    migrations/
+  docker-compose.yml
+  .env.example
+  README.md
+\end{lstlisting}
+
+\section{Déploiement (docker compose)}
+\begin{lstlisting}
+services:
+  chain:                      # reseau de test local
+    image: ghcr.io/foundry-rs/foundry:latest
+    entrypoint: ["anvil", "--host", "0.0.0.0", "--chain-id", "31337"]
+    ports: ["8545:8545"]
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: explorer
+      POSTGRES_PASSWORD: explorer
+      POSTGRES_DB: explorer
+    ports: ["5432:5432"]
+
+  indexer:
+    build: ./indexer
+    environment:
+      RPC_URL: http://chain:8545
+      DATABASE_URL: postgres://explorer:explorer@postgres:5432/explorer
+      CONFIRMATIONS: "12"
+    depends_on: [chain, postgres]
+
+  api:
+    build: ./api
+    environment:
+      RPC_URL: http://chain:8545
+      DATABASE_URL: postgres://explorer:explorer@postgres:5432/explorer
+    ports: ["4000:4000"]
+    depends_on: [postgres, indexer]
+
+  web:
+    build: ./web
+    ports: ["5173:80"]
+    depends_on: [api]
+\end{lstlisting}
+
+\section{Sécurité}
+\begin{itemize}
+\item \textbf{Lecture seule} côté explorer : l'API n'expose jamais de clé privée ; les lectures chaîne passent par RPC.
+\item \textbf{Validation} des entrées (\texttt{q}, adresses, pagination) via JSON Schema ; limite de page.
+\item \textbf{Injection SQL} évitée par requêtes paramétrées (Prisma/pg).
+\item \textbf{CORS} restreint au domaine du front ; \textbf{rate limiting} sur \texttt{/api/search}.
+\item \textbf{Aucune donnée sensible} en logs ; variables d'environnement pour secrets.
+\item \textbf{Reorg} : ne pas afficher un bloc comme définitif avant $N$ confirmations.
+\end{itemize}
+
+\section{Tests et critères d'acceptation}
+\begin{itemize}
+\item \textbf{Unitaires} : classification de recherche, calcul frais/confirmations, décodeur d'événements.
+\item \textbf{Intégration} : indexer un bloc fixture $\to$ vérifier lignes \texttt{blocks/txs/events} ; test de reorg (suppression + ré-indexation).
+\item \textbf{E2E} (Playwright) : rechercher un hash $\to$ page Tx correcte ; filtrer un événement $\to$ résultats ; nouveau bloc $\to$ dashboard se met à jour.
+\end{itemize}
+\begin{center}\small
+\begin{tabular}{p{1.1cm}p{11.5cm}}
+\toprule
+\textbf{Exig.} & \textbf{Critère d'acceptation}\\
+\midrule
+F1 & Après seed, blocs/tx/événements visibles et cohérents avec la chaîne.\\
+F2 & Les 3 types de recherche aboutissent à la bonne page ; entrée invalide gérée.\\
+F3 & Frais calculés = gasUsed $\times$ effectiveGasPrice ; statut exact ; confirmations $=$ head$-$bloc$+1$.\\
+F4 & Filtre par contrat + nom d'événement fonctionnel ; nouvel événement poussé en WS sans rechargement.\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Plan de réalisation (4 sprints)}
+\begin{enumerate}[label=\textbf{Sprint \arabic*.}]
+\item \textbf{Socle} : Anvil + contrat \texttt{ExplorerDemo} + déploiement + seed ; schéma PostgreSQL ; \texttt{docker compose} minimal.
+\item \textbf{Indexeur} : backfill + \texttt{watchBlocks} + décodage ABI + reorg + reprise ; API core (\texttt{/blocks}, \texttt{/txs}, \texttt{/stats}, \texttt{/search}).
+\item \textbf{Frontend} : dashboard, pages Bloc / Tx / Adresse, recherche, pagination.
+\item \textbf{Événements + live} : filtres par contrat, WebSocket, indicateur Live, tests E2E, rapport.
+\end{enumerate}
+
+\section{Livrables}
+\begin{itemize}
+\item Code source du monorepo + \texttt{README} (démarrage en une commande).
+\item Schéma SQL + migrations.
+\item Contrat Solidity + scripts de déploiement/seed.
+\item Rapport d'architecture (ce document) et captures d'écran de l'explorateur.
+\end{itemize}
+
+\end{document}
