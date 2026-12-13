@@ -8,10 +8,10 @@ expose une **API REST + WebSocket** et un **frontend React** avec mise à jour e
 
 ## Fonctionnalités
 
-- [x] **F1** — Indexation des blocs, transactions et événements de contrats
-- [x] **F2** — Recherche par numéro de bloc, hash de transaction ou adresse
-- [x] **F3** — Affichage des frais, du statut et des confirmations d'une transaction
-- [x] **F4** — Filtrage des événements par contrat + mise à jour de l'index en direct
+- [ ] **F1** — Indexation des blocs, transactions et événements de contrats
+- [ ] **F2** — Recherche par numéro de bloc, hash de transaction ou adresse
+- [ ] **F3** — Affichage des frais, du statut et des confirmations d'une transaction
+- [ ] **F4** — Filtrage des événements par contrat + mise à jour de l'index en direct
 
 ## Stack
 
@@ -31,6 +31,8 @@ expose une **API REST + WebSocket** et un **frontend React** avec mise à jour e
 Le schéma complet, le modèle de données SQL, les endpoints, les extraits de code
 et le plan de réalisation sont dans **[`ARCHITECTURE.md`](./ARCHITECTURE.md)**
 (version PDF : [`ARCHITECTURE.pdf`](./ARCHITECTURE.pdf)).
+La répartition du travail entre les deux membres de l'équipe est dans
+**[`docs/PLAN.md`](./docs/PLAN.md)**.
 
 ```
 Réseau de test EVM  ──JSON-RPC──▶  Indexeur (viem)  ──SQL──▶  PostgreSQL
