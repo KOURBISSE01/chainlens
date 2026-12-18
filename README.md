@@ -1,10 +1,9 @@
-# Projet 33 — Explorateur de blockchain pour un réseau de test
+# ChainLens — Explorateur de blockchain EVM
 
-Explorateur de blockchain (type Etherscan simplifié) pour un réseau de test EVM.
-Il **indexe** les blocs, transactions et événements de contrats dans PostgreSQL,
-expose une **API REST + WebSocket** et un **frontend React** avec mise à jour en temps réel.
+Explorateur de blockchain type Etherscan pour réseau de test EVM (Projet 33 — Master DSBD & IA).
+Il **indexe** les blocs, transactions et événements de contrats dans PostgreSQL, expose une **API REST + WebSocket**, et propose un **frontend React** avec mise à jour en temps réel.
 
-> Master DSBD & IA — Sécurité de données et Blockchain.
+> **Projet académique** (Master DSBD & IA — Sécurité de données et Blockchain) · Équipe de 2 développeurs · Réalisation en 1 semaine.
 
 ## Fonctionnalités
 
@@ -13,59 +12,34 @@ expose une **API REST + WebSocket** et un **frontend React** avec mise à jour e
 - [ ] **F3** — Affichage des frais, du statut et des confirmations d'une transaction
 - [ ] **F4** — Filtrage des événements par contrat + mise à jour de l'index en direct
 
-## Stack
+## Stack Technique
 
 | Couche | Technologie |
 |---|---|
-| Réseau de test | Anvil / Hardhat (chainId `31337`) |
+| Réseau de test | Anvil / Foundry (chainId `31337`) |
 | Contrat | Solidity `0.8.24` (`ExplorerDemo`) |
 | Accès chaîne | `viem` (TypeScript) |
 | Indexeur | Node.js 20 + TypeScript |
 | Base de données | PostgreSQL 16 |
 | API | Fastify + `@fastify/websocket` |
 | Frontend | React 18 + Vite + TanStack Query + Tailwind |
-| Déploiement | Docker + docker compose |
+| Orchestration | Docker Compose |
 
 ## Architecture
 
-Le schéma complet, le modèle de données SQL, les endpoints, les extraits de code
-et le plan de réalisation sont dans **[`ARCHITECTURE.md`](./ARCHITECTURE.md)**
-(version PDF : [`ARCHITECTURE.pdf`](./ARCHITECTURE.pdf)).
-La répartition du travail entre les deux membres de l'équipe est dans
-**[`docs/PLAN.md`](./docs/PLAN.md)**.
-
 ```
-Réseau de test EVM  ──JSON-RPC──▶  Indexeur (viem)  ──SQL──▶  PostgreSQL
-                                                                  │
-                                              API REST + WebSocket ◀┘
-                                                       │
-                                                Frontend React
+Réseau de test EVM (Anvil)  ──JSON-RPC──▶  Indexeur (viem)  ──SQL──▶  PostgreSQL
+                                                                          │
+                                                      API REST + WebSocket ◀┘
+                                                               │
+                                                        Frontend React
 ```
 
-## Structure prévue du monorepo
+Le détail complet de l'architecture, du modèle SQL et des endpoints se trouve dans **[`ARCHITECTURE.md`](./ARCHITECTURE.md)**.
+Le plan de travail détaillé pour les 2 développeurs est dans **[`docs/PLAN.md`](./docs/PLAN.md)**.
 
-```
-projet33-blockchain-explorer/
-├── contracts/     # Solidity + scripts de déploiement/seed
-├── indexer/       # service d'indexation (viem)
-├── api/           # API REST + WebSocket (Fastify)
-├── web/           # frontend React (Vite)
-├── db/            # schéma SQL + migrations
-├── docker-compose.yml
-└── README.md
-```
-
-## Démarrage (à venir avec l'implémentation)
+## Démarrage rapide
 
 ```bash
 docker compose up -d      # réseau de test + postgres + indexeur + api + web
 ```
-
-## Statut
-
-Phase **architecture** terminée. L'implémentation sera ajoutée dans les dossiers
-`contracts/`, `indexer/`, `api/` et `web/`.
-
-## Auteur
-
-Aymane KOURBISSE — Master DSBD & IA
