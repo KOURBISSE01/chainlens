@@ -16,3 +16,8 @@ export class BlockConflictError extends Error {
 export class StoreStateError extends Error {
   override readonly name = "StoreStateError";
 }
+
+/** La chaîne ou l'état indexé ne respecte pas l'invariant attendu par la synchro. */
+export class SyncError extends Error {
+  override readonly name = "SyncError";
+}
