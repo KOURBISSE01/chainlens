@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 concurrency:
@@ -22,6 +21,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test --workspace @p33/shared
+      - run: npm run test --workspace @p33/indexer
 
   contracts:
     name: contrat Solidity

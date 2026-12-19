@@ -10,9 +10,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 if command -v psql >/dev/null 2>&1; then
-  PSQL=(psql -v ON_ERROR_STOP=1 -X -q)
+  if [ -n "${DATABASE_URL:-}" ]; then
+    PSQL=(psql -v ON_ERROR_STOP=1 -X -q "$DATABASE_URL")
+  else
+    PSQL=(psql -v ON_ERROR_STOP=1 -X -q)
+  fi
 elif docker info >/dev/null 2>&1; then
-  PSQL=(docker compose exec -T postgres psql -U explorer -d explorer -v ON_ERROR_STOP=1 -X -q)
+  PSQL=(docker compose exec -T postgres psql -U "${POSTGRES_USER:-explorer}" -d "${POSTGRES_DB:-explorer}" -v ON_ERROR_STOP=1 -X -q)
 else
   echo "migrate: ni psql ni docker disponibles" >&2
   exit 1

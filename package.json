@@ -21,7 +21,8 @@
     "db:migrate": "bash db/migrate.sh",
     "db:reset": "bash db/migrate.sh --reset",
     "db:fixtures": "docker compose exec -T postgres psql -U explorer -d explorer -v ON_ERROR_STOP=1 -f /dev/stdin < db/fixtures.sql",
-    "fixtures:gen": "node db/fixtures.gen.mjs > db/fixtures.sql"
+    "fixtures:gen": "node db/fixtures.gen.mjs > db/fixtures.sql",
+    "indexer:start": "npm run start --workspace @p33/indexer"
   },
   "devDependencies": {
     "tsx": "^4.19.2",
