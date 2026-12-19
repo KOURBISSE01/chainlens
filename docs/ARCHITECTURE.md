@@ -250,90 +250,78 @@ Invariants et index :
   [`db/fixtures.gen.mjs`](../db/fixtures.gen.mjs) dans [`db/fixtures.sql`](../db/fixtures.sql) ;
   elles tronquent les tables de données et conservent le même format de schéma.
 
-## 9. API REST + WebSocket
+## 9. API REST + WebSocket (module `api/`)
 
 | Endpoint | Méthode | Rôle |
 |---|---|---|
-| `/api/health` | GET | État API + dernier bloc indexé |
-| `/api/stats` | GET | Nb blocs/tx/contrats, `head`, `finalized` |
-| `/api/search?q=` | GET | Détecte bloc (chiffres), hash (0x+64), adresse (0x+40) |
-| `/api/blocks` | GET | Liste paginée (`page`, `limit`) |
-| `/api/blocks/:number` | GET | Détail bloc + compteur tx |
-| `/api/txs/:hash` | GET | Frais, statut, confirmations, logs décodés |
-| `/api/address/:addr` | GET | Résumé : nb tx, solde (RPC), contrats |
-| `/api/address/:addr/transactions` | GET | Historique paginé |
-| `/api/contracts` | GET | Contrats connus (dont ABI) |
-| `/api/contracts/:addr/events` | GET | Filtre `eventName`, `fromBlock`, `toBlock` |
-| `/ws` | WS | Push : `newBlock`, `newTx`, `newEvent` |
+| `/api/status` | GET | État de l'index : chaîne, couverture, tête indexée/observée, retard, finalisé, dernière synchro |
+| `/api/blocks` | GET | Liste paginée par curseur (`limit`, `cursor`), plus récent d'abord |
+| `/api/blocks/:number` | GET | Détail d'un bloc ; `:number` accepte un numéro ou un hash de bloc |
+| `/api/blocks/:number/transactions` | GET | Transactions du bloc, paginées par curseur |
+| `/api/transactions` | GET | Toutes les transactions, paginées par curseur |
+| `/api/transactions/:hash` | GET | Détail : frais calculés, statut, confirmations, logs bruts |
+| `/api/addresses/:address/transactions` | GET | Historique entrant + sortant, paginé par curseur |
+| `/api/events` | GET | Logs filtrés par `address`, `fromBlock`, `toBlock`, paginés par curseur |
+| `/api/contracts` | GET | Contrats connus avec ABI |
+| `/api/search?q=` | GET | Classifie et résout numéro de bloc, hash (tx puis bloc), adresse |
+| `/ws` | WS | `hello`, `newBlock`, `newTx`, `newEvent`, `reorg` |
 
-### Détection de recherche
+### Contrat et erreurs
 
-```js
-function classify(q) {
-  if (/^\d+$/.test(q)) return { type: "block", value: BigInt(q) };
-  if (/^0x[0-9a-fA-F]{64}$/.test(q)) return { type: "tx", value: q.toLowerCase() };
-  if (/^0x[0-9a-fA-F]{40}$/.test(q)) return { type: "address", value: q.toLowerCase() };
-  return { type: "invalid" };
-}
-```
+- Types et routes : `shared/src/api.ts` (`BlockSummary`, `TxDetail`, `RawLog`, `LogPage`, `ContractInfo`, `WsMessage`, `Routes`).
+- Pagination : `Page<T> { items, nextCursor, chainAnchor }`. Le curseur encode le tip (`chainAnchor`) ; si la chaîne a avancé entre deux pages, l'API renvoie `409 REFRESH_REQUIRED` pour éviter les doublons/trous.
+- Erreurs stables : `ErrorBody { code, message, detail? }` ; `HTTP_STATUS_BY_ERROR` mappe chaque `ErrorCode` (`INVALID_INPUT`, `INVALID_NUMBER`, `INVALID_HASH`, `INVALID_ADDRESS`, `INVALID_CURSOR`, `INVALID_RANGE`, `NOT_FOUND`, `OUTSIDE_COVERAGE` 416, `REFRESH_REQUIRED` 409, `RATE_LIMITED` 429, `PROVIDER_UNAVAILABLE` 503, `INTERNAL` 500).
+- Rate limiting mémoire sur `/api/search` (`SEARCH_RATE_LIMIT_PER_MIN`).
+- `/api/status` interroge le RPC pour la tête observée et retombe sur `chain_state.observed_head` si le RPC est indisponible.
 
-### Réponse type d'une transaction (F3)
+### WebSocket
 
-```json
-GET /api/txs/0xabc...  ->  200
-{
-  "hash": "0xabc...", "blockNumber": 42, "status": "success",
-  "from": "0x..", "to": "0x..",
-  "feeEth": "0.000210", "feeGwei": 210.0,
-  "gasUsed": 21000, "effectiveGasPriceGwei": 10.0,
-  "confirmations": 18,
-  "logs": [ { "eventName": "ItemCreated", "args": { "id": "1" } } ]
-}
-```
+L'API interroge `chain_state` à intervalle court (`WS_POLL_MS`, 1 s par défaut) et
+diffuse aux clients connectés : `newBlock`, `newTx`, `newEvent` pour chaque
+nouveau bloc indexé, ou `reorg` si le tip recule / change de branche. L'indexeur
+n'a donc rien à pousser : il lui suffit d'écrire en base.
 
-## 10. Frontend React
+## 10. Frontend React (module `web/`)
 
 | Route | Contenu |
 |---|---|
-| `/` | Dashboard : stats, derniers blocs/tx, indicateur *Live* |
-| `/block/:number` | Détail bloc + liste des transactions |
-| `/tx/:hash` | Frais, statut (badge), confirmations, logs décodés |
-| `/address/:addr` | Résumé + historique des transactions |
-| `/contracts` | Contrats indexés |
-| `/contracts/:addr` | Événements + filtres (nom, plage de blocs), live |
-| `/search` | Résultat de `/api/search` (redirection intelligente) |
+| `/` | Tableau de bord : stats (`/api/status`), derniers blocs, dernières transactions, indicateur Live |
+| `/blocks` | Liste paginée des blocs |
+| `/block/:number` | Détail bloc (hash, parent, mineur, gas, base fee) + transactions |
+| `/transactions` | Liste paginée des transactions |
+| `/tx/:hash` | Statut, confirmations, frais (ETH + gwei), gas, nonce, input, logs bruts |
+| `/address/:address` | Résumé + historique paginé des transactions |
+| `/events` | Tous les événements, filtre par plage de blocs, pagination |
+| `/contracts` | Contrats indexés (nom, ABI) |
+| `/contracts/:address` | Détail contrat + événements filtrés par contrat et plage de blocs |
+| `/search?q=` | Résultat classifié par `/api/search` + lien vers la page cible |
 
 **Composants clés :** `SearchBar`, `StatCard`, `BlockTable`, `TxTable`,
-`StatusBadge`, `FeeDisplay`, `ConfirmationsCounter`, `EventTable` (filtres), `LiveIndicator`.
+`StatusBadge`, `EventTable`, `LiveIndicator`, `Card`, `Loading`, `ErrorState`.
 
-### Mise à jour temps réel
+**Mise à jour temps réel :** `web/src/lib/ws.tsx` ouvre `VITE_WS_URL` (dérivée de
+`VITE_API_URL` par défaut), expose l'état `connecting | live | offline` et
+invalide les requêtes TanStack Query concernées à chaque `newBlock`, `newTx`,
+`newEvent` ou `reorg`. Reconnexion exponentielle en cas de coupure.
 
-```ts
-useEffect(() => {
-  const ws = new WebSocket(import.meta.env.VITE_WS_URL);
-  ws.onmessage = (e) => {
-    const { type } = JSON.parse(e.data);
-    if (type === "newBlock") queryClient.invalidateQueries(["blocks"]);
-    if (type === "newEvent") queryClient.invalidateQueries(["events"]);
-  };
-  return () => ws.close();
-}, []);
-```
+**Client API :** `web/src/lib/api.ts` (types partagés, `ApiClientError` portant
+`code` et `status`). Les adresses sont affichées en checksum via `viem`.
 
 ## 11. Flux détaillés
 
-- **Arrivée d'un bloc** : l'indexeur interroge `eth_blockNumber` à intervalle régulier, rattrape les blocs via `getBlock` et `eth_getBlockReceipts`, écrit blocs, transactions et logs dans une transaction SQL puis met à jour `chain_state`. Les fichiers de déploiement et d'artefact sont relus à chaque cycle ; un changement met à jour `contract_abis`. L'API expose ensuite cet état et le WebSocket notifie le front.
-- **Recherche** : l'utilisateur saisit `0x...` → `/api/search` classifie → redirige vers `/tx/:hash`, `/block/:n` ou `/address/:a`.
-- **Filtre événements** : contrat + nom d'événement + plage de blocs → `GET /contracts/:addr/events` (SQL filtré sur `address`, `event_name`, `block_number`) → tableau paginé, rafraîchi par WS.
+- **Arrivée d'un bloc** : l'indexeur écrit `blocks`/`transactions`/`logs` et met à jour `chain_state` → l'API détecte le nouveau tip au poll WS → diffuse `newBlock`/`newTx`/`newEvent` → le front invalide les listes.
+- **Recherche** : saisie → `/api/search` classe via `shared/src/search.ts` → redirige vers `/block/:n`, `/tx/:hash` ou `/address/:a`. Un hash inconnu côté transactions est retenté côté blocs.
+- **Filtre événements** : `/contracts/:address` ou `/events` → `GET /api/events?address=&fromBlock=&toBlock=` → tableau paginé, rafraîchi par WS.
 
 ## 12. Arborescence du monorepo
 
 ```
 chainlens/
-├── contracts/                 # Hardhat/Foundry
+├── contracts/                 # Hardhat + Solidity
 │   ├── src/ExplorerDemo.sol
-│   ├── script/deploy.ts
-│   └── script/seed.ts
+│   ├── script/deploy.ts       # déploiement + ABI dans contract_abis
+│   ├── script/seed.ts         # trafic de démonstration
+│   └── test/ExplorerDemo.ts
 ├── indexer/
 │   ├── src/abi.ts             # déploiement + ABI vers contract_abis
 │   ├── src/chain.ts           # client viem HTTP
@@ -346,18 +334,22 @@ chainlens/
 │   ├── src/sync.ts            # reprise, reorg, finalité
 │   ├── src/types.ts           # contrats internes
 │   └── test/                  # unitaires et intégrations conditionnelles
-├── api/
-│   ├── src/server.ts          # Fastify + routes + ws
-│   └── src/routes/{blocks,txs,address,contracts,search}.ts
-├── web/                       # React + Vite
-│   ├── src/pages/{Dashboard,Block,Tx,Address,Contracts,Events}.tsx
-│   ├── src/components/*
-│   └── src/lib/{api,query,ws}.ts
-├── db/
-│   ├── migrations/0001_init.sql
-│   ├── migrate.sh
-│   ├── fixtures.gen.mjs
-│   └── fixtures.sql
+├── api/                       # Fastify REST + WebSocket
+│   ├── src/server.ts
+│   ├── src/routes/{status,blocks,transactions,addresses,events,contracts,search}.ts
+│   ├── src/ws.ts
+│   └── test/api.test.ts
+├── web/                       # React 18 + Vite + TanStack Query + Tailwind
+│   ├── src/pages/{Dashboard,Blocks,Block,Transactions,Transaction,Address,Events,Contracts,Contract,Search,NotFound}.tsx
+│   ├── src/components/{ui,tables,EventTable}.tsx
+│   └── src/lib/{api,ws,format}.ts
+├── e2e/                       # Playwright
+│   ├── tests/explorer.spec.ts
+│   ├── playwright.config.ts
+│   └── start-servers.mjs
+├── shared/                    # contrat d'API et utilitaires partagés
+├── db/                        # migrations, fixtures, script de migration
+├── docs/                      # ARCHITECTURE.md/.tex/.pdf, PLAN.md
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
@@ -365,39 +357,27 @@ chainlens/
 
 ## 13. Déploiement local
 
-[`docker-compose.yml`](../docker-compose.yml) fournit le socle local : Anvil
-(image Foundry épinglée par digest, un bloc par seconde, port `8545`) et
-PostgreSQL 16 (volume `pgdata`, port `5432`), avec des healthchecks.
-
-```bash
-docker compose up -d chain postgres
-bash db/migrate.sh
-npm run indexer:start
-```
-
-L'indexeur lit `RPC_URL`, `DATABASE_URL` et les autres variables décrites dans
-[`.env.example`](../.env.example), qui doivent être exportées dans
-l'environnement du processus (le fichier `.env` n'est pas chargé
-automatiquement). Le handoff contrat se fait par fichiers :
-compiler et déployer avec `npm run deploy --workspace @p33/contracts` produit
-`contracts/deployments/deployments.json`, tandis que l'artefact Hardhat fournit
-l'ABI. L'indexeur attend si ces fichiers sont absents et les importe dès leur
-apparition, sans adresse codée en dur.
+`docker-compose.yml` fournit le réseau de test Anvil (image Foundry épinglée par
+digest, `--block-time 1`) et PostgreSQL 16 avec healthchecks et volume persistant.
+L'API et le frontend se lancent via les workspaces npm (`npm run api:dev`,
+`npm run web:dev`, ou `npm run build -w @p33/web` + `preview`).
 
 ## 14. Sécurité
 
 - **Lecture seule** côté explorer : l'API n'expose jamais de clé privée ; les lectures chaîne passent par RPC.
-- **Validation** des entrées (`q`, adresses, pagination) via JSON Schema ; limite de page.
-- **Injection SQL** évitée par requêtes paramétrées (Prisma/pg).
-- **CORS** restreint au domaine du front ; **rate limiting** sur `/api/search`.
+- **Validation** des entrées (`q`, adresses, hash, numéros, pagination, curseurs) avant toute requête SQL ; limite de page (`PAGE_SIZE_MAX`).
+- **Injection SQL** évitée par requêtes paramétrées (`pg`).
+- **CORS** restreint à `CORS_ORIGIN` ; **rate limiting** sur `/api/search`.
 - **Aucune donnée sensible** en logs ; variables d'environnement pour secrets.
-- **Reorg** : ne pas afficher un bloc comme définitif avant `N` confirmations.
+- **Reorg** : un bloc n'est marqué finalisé qu'après `N` confirmations ; le WS signale les reorgs et le front invalide son cache.
 
 ## 15. Tests et critères d'acceptation
 
-- **Unitaires indexeur** : configuration, normalisation des blocs et reçus, retries RPC, synchronisation, reorg, finalité, verrou et handoff ABI.
-- **Intégration indexeur** (conditionnelle, PostgreSQL et Anvil requis) : reprise, verrou exclusif, reorg avec `rollbackAfter`, réinitialisation de couverture, backfill depuis `START_BLOCK` et upsert ABI.
-- **API, frontend et E2E** : classification de recherche, calcul frais/confirmations, décodeur d'événements, pages Bloc / Tx / Adresse / Contrats et mise à jour temps réel.
+- **Unitaires** (`shared/test/search.test.ts`, 9 tests) : classification de recherche, formats hex, entiers > 2^53.
+- **Contrat** (`contracts/test/ExplorerDemo.ts`) : événements, erreurs personnalisées, transfert, revert.
+- **Unitaires et intégration indexeur** : configuration, normalisation, retries RPC, synchronisation, reorg, finalité, verrou, handoff ABI ; intégrations conditionnelles (PostgreSQL + Anvil).
+- **API** (`api/test/api.test.ts`, 21 tests, sur PostgreSQL + fixtures) : status, blocs, transactions (frais, statut, confirmations), adresses, événements (filtre, pagination), contrats, recherche, erreurs, curseurs périmés, WebSocket (`hello`, `newBlock`, `newTx`, `newEvent`, `reorg`).
+- **E2E** (`e2e/tests/explorer.spec.ts`, 17 tests) : tableau de bord, recherche des 3 types, transaction révertée (statut, frais, confirmations), filtre d'événements par contrat et plage, live sans rechargement, pagination, 404.
 
 | Exig. | Critère d'acceptation |
 |---|---|

@@ -9,11 +9,15 @@
     "deploy": "hardhat run script/deploy.ts --network anvil",
     "seed": "hardhat run script/seed.ts --network anvil"
   },
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.1.2",
     "@nomicfoundation/hardhat-ethers": "^3.0.8",
     "@types/chai": "^4.3.20",
     "@types/mocha": "^10.0.10",
+    "@types/pg": "^8.23.1",
     "chai": "^4.5.0",
     "ethers": "^6.13.4",
     "hardhat": "^2.22.17",
