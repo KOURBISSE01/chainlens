@@ -13,6 +13,21 @@ class FakeClient {
   lockResult = true;
   errorOnLock: Error | null = null;
   errorOnUnlock: Error | null = null;
+  private readonly errorListeners = new Set<(error: Error) => void>();
+
+  on(event: "error", listener: (error: Error) => void): this {
+    if (event === "error") this.errorListeners.add(listener);
+    return this;
+  }
+
+  removeListener(event: "error", listener: (error: Error) => void): this {
+    if (event === "error") this.errorListeners.delete(listener);
+    return this;
+  }
+
+  emitError(error: Error): void {
+    for (const listener of [...this.errorListeners]) listener(error);
+  }
 
   async query(text: string, values?: unknown[]): Promise<{ rows: Array<{ locked: boolean }> }> {
     this.queries.push({ text, values });
@@ -33,7 +48,7 @@ class FakeClient {
 }
 
 function fakePool(client: FakeClient): Pool {
-  return { connect: async () => client } as unknown as Pool;
+  return { connect: async () => client as unknown as PoolClient } as unknown as Pool;
 }
 
 describe("tryAcquireAdvisoryLock", () => {
@@ -49,7 +64,7 @@ describe("tryAcquireAdvisoryLock", () => {
     await lock?.release();
     await lock?.release();
 
-    expect(logQueries(client)).toEqual([
+    expect(client.queries).toEqual([
       { text: "SELECT pg_try_advisory_lock($1::bigint) AS locked", values: ["33001"] },
       { text: "SELECT pg_advisory_unlock($1::bigint)", values: ["33001"] },
     ]);
@@ -80,8 +95,33 @@ describe("tryAcquireAdvisoryLock", () => {
     await expect(lock?.release()).rejects.toBe(error);
     expect(client.releases).toEqual([error]);
   });
-});
 
-function logQueries(client: FakeClient): QueryCall[] {
-  return client.queries;
-}
+  it("signale la perte de connexion et refuse le retour au pool", async () => {
+    const client = new FakeClient();
+    const lock = await tryAcquireAdvisoryLock(fakePool(client), 7n);
+    const lost: Error[] = [];
+    lock?.onLost((error) => lost.push(error));
+
+    const error = new Error("connexion perdue");
+    client.emitError(error);
+    client.emitError(new Error("seconde erreur ignorée"));
+
+    expect(lost).toEqual([error]);
+    await expect(lock?.release()).rejects.toBe(error);
+    expect(client.queries).toHaveLength(1);
+    expect(client.releases).toEqual([error]);
+  });
+
+  it("signale immédiatement la perte à un auditeur tardif", async () => {
+    const client = new FakeClient();
+    const lock = await tryAcquireAdvisoryLock(fakePool(client), 7n);
+    const error = new Error("connexion perdue");
+    client.emitError(error);
+
+    const lost: Error[] = [];
+    lock?.onLost((cause) => lost.push(cause));
+
+    expect(lost).toEqual([error]);
+    await expect(lock?.release()).rejects.toBe(error);
+  });
+});

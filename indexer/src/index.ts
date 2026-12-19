@@ -3,6 +3,7 @@ import { describeConfig, loadConfig } from "./config.js";
 import { createPostgresPool, PostgresStore } from "./db.js";
 import { SyncError } from "./errors.js";
 import { tryAcquireAdvisoryLock, type HeldAdvisoryLock } from "./lock.js";
+import { retryDelayMs } from "./retry.js";
 import { SyncService, type SyncResult } from "./sync.js";
 
 function log(level: "info" | "error", message: string, fields: Record<string, unknown> = {}): void {
@@ -79,6 +80,8 @@ async function main(): Promise<void> {
 
   let lock: HeldAdvisoryLock | null = null;
   let lastLogKey = "";
+  let consecutiveFailures = 0;
+  const maxRetryDelayMs = Math.max(config.pollIntervalMs, 30_000);
   try {
     lock = await tryAcquireAdvisoryLock(pool, config.lockId);
     if (!lock) {
@@ -88,24 +91,41 @@ async function main(): Promise<void> {
       process.exitCode = 1;
       return;
     }
+    lock.onLost((error) => {
+      log("error", "verrou consultatif perdu", {
+        lockId: config.lockId.toString(),
+        error: describeError(error),
+      });
+      process.exitCode = 1;
+      requestStop("lock-lost");
+    });
 
     while (!stopping) {
+      let delayMs = config.pollIntervalMs;
       try {
         const result = await service.syncOnce();
+        consecutiveFailures = 0;
         const key = JSON.stringify(serializeResult(result));
         if (result.appliedBlocks > 0 || result.reorg !== "none" || key !== lastLogKey) {
           log("info", "synchronisation", serializeResult(result));
           lastLogKey = key;
         }
       } catch (error) {
-        log("error", "échec de synchronisation", { error: describeError(error) });
         if (error instanceof SyncError) {
+          log("error", "échec de synchronisation fatal", { error: describeError(error) });
           process.exitCode = 1;
           break;
         }
+        consecutiveFailures += 1;
+        delayMs = retryDelayMs(consecutiveFailures, config.pollIntervalMs, maxRetryDelayMs);
+        log("error", "échec de synchronisation", {
+          error: describeError(error),
+          failures: consecutiveFailures,
+          retryInMs: delayMs,
+        });
       }
       if (stopping) break;
-      await sleep(config.pollIntervalMs);
+      await sleep(delayMs);
     }
   } finally {
     process.removeListener("SIGINT", onSigint);

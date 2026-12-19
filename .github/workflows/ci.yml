@@ -70,3 +70,56 @@ jobs:
         run: bash db/migrate.sh
       - name: charger les fixtures
         run: psql -v ON_ERROR_STOP=1 -X -q -f db/fixtures.sql
+
+  indexer-integration:
+    name: intégration indexeur (Anvil + PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: explorer
+          POSTGRES_PASSWORD: explorer
+          POSTGRES_DB: explorer
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U explorer -d explorer"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://explorer:explorer@localhost:5432/explorer
+      RPC_URL: http://127.0.0.1:8545
+      INDEXER_INTEGRATION_TEST: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: démarrer Anvil
+        run: |
+          docker run -d --name anvil -p 8545:8545 \
+            --entrypoint anvil \
+            ghcr.io/foundry-rs/foundry@sha256:043752653d5be351c71709091b3db97c4421c907eb40ea294195e7f532aadf46 \
+            --host 0.0.0.0 --chain-id 31337
+      - name: attendre Anvil
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl -sf -X POST -H 'content-type: application/json' \
+              --data '{"jsonrpc":"2.0","id":1,"method":"eth_blockNumber","params":[]}' \
+              http://127.0.0.1:8545 >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Anvil n'a pas répondu dans le délai imparti" >&2
+          exit 1
+      - name: appliquer les migrations
+        run: bash db/migrate.sh
+      - name: tests d'intégration indexeur
+        run: npm run test --workspace @p33/indexer
+      - name: journaux Anvil
+        if: failure()
+        run: docker logs anvil || true
