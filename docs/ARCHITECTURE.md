@@ -1,6 +1,10 @@
 # Architecture technique — Explorateur de blockchain
 
 > Projet 33 — Master DSBD & IA — Sécurité de données et Blockchain
+>
+> Document de conception. Le schéma appliqué fait foi dans
+> [`db/migrations/0001_init.sql`](../db/migrations/0001_init.sql) et le contrat
+> d'API dans [`shared/src/api.ts`](../shared/src/api.ts).
 
 ## 1. Contexte et objectifs
 

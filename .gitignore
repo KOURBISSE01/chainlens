@@ -3,6 +3,15 @@ node_modules/
 dist/
 build/
 *.log
+*.tsbuildinfo
+
+# Hardhat
+contracts/artifacts/
+contracts/cache/
+contracts/deployments/
+
+# Tests
+coverage/
 
 # Env
 .env

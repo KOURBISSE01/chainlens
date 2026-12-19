@@ -1,0 +1,72 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: typecheck + unités
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test --workspace @p33/shared
+
+  contracts:
+    name: contrat Solidity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run test --workspace @p33/contracts
+
+  schema:
+    name: migrations sur PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: explorer
+          POSTGRES_PASSWORD: explorer
+          POSTGRES_DB: explorer
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U explorer -d explorer"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: explorer
+      PGPASSWORD: explorer
+      PGDATABASE: explorer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: appliquer les migrations
+        run: bash db/migrate.sh
+      - name: idempotence (deuxième passage)
+        run: bash db/migrate.sh
+      - name: charger les fixtures
+        run: psql -v ON_ERROR_STOP=1 -X -q -f db/fixtures.sql

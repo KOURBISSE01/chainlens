@@ -1,9 +1,11 @@
 # ChainLens — Explorateur de blockchain EVM
 
 Explorateur de blockchain type Etherscan pour réseau de test EVM (Projet 33 — Master DSBD & IA).
-Il **indexe** les blocs, transactions et événements de contrats dans PostgreSQL, expose une **API REST + WebSocket**, et propose un **frontend React** avec mise à jour en temps réel.
+L'objectif est d'indexer les blocs, transactions et événements de contrats dans PostgreSQL, d'exposer une **API REST + WebSocket**, et de proposer un **frontend React** avec mise à jour en temps réel.
 
 > **Projet académique** (Master DSBD & IA — Sécurité de données et Blockchain) · Équipe de 2 développeurs · Réalisation en 1 semaine.
+>
+> **État actuel** : socle en place (schéma SQL, contrat `ExplorerDemo`, types partagés). L'indexeur, l'API et le frontend restent à implémenter.
 
 ## Fonctionnalités
 
@@ -27,6 +29,8 @@ Il **indexe** les blocs, transactions et événements de contrats dans PostgreSQ
 
 ## Architecture
 
+Architecture cible :
+
 ```
 Réseau de test EVM (Anvil)  ──JSON-RPC──▶  Indexeur (viem)  ──SQL──▶  PostgreSQL
                                                                           │
@@ -35,11 +39,27 @@ Réseau de test EVM (Anvil)  ──JSON-RPC──▶  Indexeur (viem)  ──SQL
                                                         Frontend React
 ```
 
-Le détail complet de l'architecture, du modèle SQL et des endpoints se trouve dans **[`ARCHITECTURE.md`](./ARCHITECTURE.md)**.
+Le détail de l'architecture cible, du modèle SQL et des endpoints prévus est dans **[`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)**.
 Le plan de travail détaillé pour les 2 développeurs est dans **[`docs/PLAN.md`](./docs/PLAN.md)**.
+
+## Structure du dépôt
+
+```
+contracts/   contrat Solidity, scripts Hardhat et tests
+db/          migrations SQL, fixtures et script de migration
+docs/        architecture (Markdown / LaTeX / PDF) et plan de travail
+shared/      types et utilitaires partagés
+```
 
 ## Démarrage rapide
 
+Prérequis : Docker et Node.js 20+.
+
 ```bash
-docker compose up -d      # réseau de test + postgres + indexeur + api + web
+npm ci
+docker compose up -d chain postgres
+npm run db:migrate
+npm run db:fixtures
 ```
+
+Ces commandes démarrent le réseau de test et préparent PostgreSQL. L'indexeur, l'API et le frontend ne sont pas encore disponibles.

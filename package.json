@@ -1,0 +1,31 @@
+{
+  "name": "projet33-blockchain-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Explorateur de blockchain EVM pour un réseau de test (Projet 33 — Master DSBD & IA)",
+  "workspaces": [
+    "shared",
+    "indexer",
+    "api",
+    "web",
+    "contracts"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "chain:up": "docker compose up -d chain",
+    "db:up": "docker compose up -d postgres",
+    "db:migrate": "bash db/migrate.sh",
+    "db:reset": "bash db/migrate.sh --reset",
+    "db:fixtures": "docker compose exec -T postgres psql -U explorer -d explorer -v ON_ERROR_STOP=1 -f /dev/stdin < db/fixtures.sql",
+    "fixtures:gen": "node db/fixtures.gen.mjs > db/fixtures.sql"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

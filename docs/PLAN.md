@@ -1,7 +1,7 @@
 # Plan de travail — ChainLens (2 personnes, 1 semaine)
 
 > Projet 33 — Explorateur de blockchain EVM (Master DSBD & IA).
-> Référence fonctionnelle : [`ARCHITECTURE.md`](../ARCHITECTURE.md).
+> Référence fonctionnelle : [`ARCHITECTURE.md`](./ARCHITECTURE.md).
 
 ## 1. Répartition et Évitement des Conflits
 
@@ -26,7 +26,7 @@ Contrat d'interface partagé : `shared/` (types de données et utilitaires commu
 | **Jour 4** | Tests d'intégration de l'indexeur (rejeu, reorg simulé avec Anvil). | Setup Vite + React 18 + Tailwind + TanStack Query (`web/`), client API typé. |
 | **Jour 5** | Tests de robustesse et performance (concurrence, backfill). | Vues Front (Dashboard, Bloc, Tx, Adresse, Filtre d'événements). |
 | **Jour 6** | Validation croisée backend + indexation en direct. | Tests E2E Playwright et vérification de la démo en direct. |
-| **Jour 7** | Rédaction technique & validation des scripts de démo. | Compilation LaTeX (`ARCHITECTURE.pdf`) et préparation de la soutenance. |
+| **Jour 7** | Rédaction technique & validation des scripts de démo. | Compilation LaTeX (`docs/ARCHITECTURE.pdf`) et préparation de la soutenance. |
 
 ---
 
@@ -36,4 +36,4 @@ Contrat d'interface partagé : `shared/` (types de données et utilitaires commu
 - **Base de données** : PostgreSQL 16 avec SQL brut (pas d'ORM).
 - **Entiers & Précision** : `NUMERIC(78,0)` en base, `bigint` en TS, chaînes décimales en JSON.
 - **Gestion des Reorgs** : Stockage exclusif de la chaîne canonique (suppression du suffixe invalidé).
-- **Rapport** : `ARCHITECTURE.tex` compilé en PDF pour le rendu final aux professeurs.
+- **Rapport** : `docs/ARCHITECTURE.tex` compilé en PDF pour le rendu final aux professeurs.
