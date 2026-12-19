@@ -5,7 +5,7 @@ L'objectif est d'indexer les blocs, transactions et événements de contrats dan
 
 > **Projet académique** (Master DSBD & IA, Sécurité de données et Blockchain) · Équipe de 2 développeurs · Réalisation en 1 semaine.
 >
-> **État actuel** : socle en place (schéma SQL, contrat `ExplorerDemo`, types partagés). L'indexeur, l'API et le frontend restent à implémenter.
+> **État actuel** : socle en place (schéma SQL, contrat `ExplorerDemo`, types partagés) et indexeur backend opérationnel (synchronisation, reorg, finalité, import ABI). L'API et le frontend restent à implémenter.
 
 ## Fonctionnalités
 
@@ -48,6 +48,7 @@ Le plan de travail détaillé pour les 2 développeurs est dans **[`docs/PLAN.md
 contracts/   contrat Solidity, scripts Hardhat et tests
 db/          migrations SQL, fixtures et script de migration
 docs/        architecture (Markdown / LaTeX / PDF) et plan de travail
+indexer/     service d'indexation TypeScript vers PostgreSQL
 shared/      types et utilitaires partagés
 ```
 
@@ -57,9 +58,12 @@ Prérequis : Docker et Node.js 20+.
 
 ```bash
 npm ci
+cp .env.example .env
 docker compose up -d chain postgres
 npm run db:migrate
 npm run db:fixtures
 ```
 
-Ces commandes démarrent le réseau de test et préparent PostgreSQL. L'indexeur, l'API et le frontend ne sont pas encore disponibles.
+Pour lancer l'indexeur, exporter les variables de `.env.example` dans le shell
+(le fichier `.env` n'est pas chargé automatiquement par Node.js), puis exécuter
+`npm run indexer:start`. L'API et le frontend ne sont pas encore disponibles.

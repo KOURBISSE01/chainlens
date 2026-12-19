@@ -35,23 +35,24 @@ de recherche/filtrage et un **frontend React** avec mise à jour temps réel.
 
 - **Idempotence** : ré-indexer un bloc ne crée pas de doublons (upserts + clés uniques).
 - **Robustesse aux réorganisations (reorg)** : tampon de `N` confirmations, détection par `parentHash`.
-- **Reprise** : redémarrage sans perte via la table `indexer_state`.
+- **Reprise** : redémarrage sans perte via la table `chain_state`.
+- **Concurrence** : un seul indexeur actif par chaîne grâce à un verrou consultatif PostgreSQL de session.
 - **Performance** : pagination, index SQL sur les colonnes de recherche, cache court (Redis optionnel).
 - **Temps réel** : notification des nouveaux blocs/tx/événements via WebSocket.
-- **Portabilité** : tout démarre via `docker compose up`.
+- **Portabilité** : le socle Anvil + PostgreSQL démarre via `docker compose up`.
 
 ## 4. Vue d'ensemble
 
 ```mermaid
 flowchart TD
-    chain["Réseau de test EVM<br/>Anvil / Hardhat (31337)<br/>+ contrat ExplorerDemo"]
-    indexer["Indexeur (TypeScript)<br/>watchBlocks / getBlockReceipts<br/>parseEventLogs (ABI)<br/>reorg + backfill"]
-    db[("PostgreSQL<br/>blocks · transactions · events · contracts · state")]
+    chain["Réseau de test EVM<br/>Anvil (31337)<br/>+ contrat ExplorerDemo"]
+    indexer["Indexeur (TypeScript)<br/>getBlock + getBlockReceipts<br/>reorg + backfill + finalité<br/>import ABI par fichiers"]
+    db[("PostgreSQL<br/>blocks · transactions · logs<br/>contract_abis · chain_state")]
     api["API REST + WebSocket<br/>search / stats / events"]
     web["Frontend React (Vite)<br/>Dashboard · Bloc · Tx · Adresse · Contrats · Événements"]
 
-    chain -- "JSON-RPC (HTTP + WS)" --> indexer
-    indexer -- "SQL (UPSERT)" --> db
+    chain -- "JSON-RPC HTTP" --> indexer
+    indexer -- "SQL transactionnel" --> db
     db -- "lecture" --> api
     api -- "HTTPS / WSS" --> web
 ```
@@ -62,9 +63,9 @@ flowchart TD
 |---|---|---|
 | Réseau de test | Anvil (Foundry) ou Hardhat node | Démarrage instantané, RPC standard, chainId 31337 |
 | Contrat + déploiement | Solidity 0.8.24 + Hardhat/Foundry | Génère des événements à indexer |
-| Accès chaîne | `viem` (TypeScript) | API typée, `watchBlocks`, `getBlockReceipts`, `parseEventLogs` |
+| Accès chaîne | `viem` (TypeScript) | API typée, `getBlock`, `eth_getBlockReceipts`, retries maîtrisés |
 | Indexeur | Node.js 20 + TypeScript | Même langage que le front, écosystème EVM |
-| Base de données | PostgreSQL 16 | Requêtes relationnelles + `JSONB` pour les args d'events |
+| Base de données | PostgreSQL 16 | Requêtes relationnelles, contraintes `CHECK`, `JSONB` pour les ABI |
 | Cache (option) | Redis 7 | Cache des stats / throttling |
 | API | Fastify (ou NestJS) | Rapide, plugins WS, validation JSON Schema |
 | Temps réel | WebSocket (`@fastify/websocket`) | Push des nouveaux blocs / événements |
@@ -116,130 +117,138 @@ contract ExplorerDemo {
 
 ## 7. Indexeur : pipeline
 
-### Boucle principale
+Code source : [`indexer/src/`](../indexer/src). Le service est un processus Node.js
+qui interroge Anvil en HTTP, écrit dans PostgreSQL et n'expose aucun port.
 
-1. Lire `last_indexed_block` dans `indexer_state` (reprise) ; sinon `START_BLOCK`.
-2. Récupérer `head = eth_blockNumber`.
-3. **Backfill** : pour `b` de `last+1` à `head` : `getBlock(b, includeTransactions)` puis `getBlockReceipts(b)`.
-4. Pour chaque receipt : statut, `gasUsed`, `effectiveGasPrice`, `logs`. Décoder les logs connus via `parseEventLogs(abi)`.
-5. Transaction SQL : upsert `blocks`, `transactions`, `events` ; mettre à jour `indexer_state` ; commit.
-6. **Live** : `watchBlocks({ emitMissed: true, onBlock })` pour la suite ; `emitMissed` évite les trous.
-7. **Reorg** : si `block.parentHash != hash du bloc b-1` stocké, supprimer tous les blocs `>= b` (cascade) et ré-indexer depuis le point de fourche.
-8. Ne marquer « finalisé » qu'après `CONFIRMATIONS` blocs.
+### Configuration et boucle de service
 
-### Extrait TypeScript (viem)
+- [`config.ts`](../indexer/src/config.ts) valide les variables au démarrage :
+  `RPC_URL`, `DATABASE_URL`, `CHAIN_ID`, `NETWORK_NAME`, `START_BLOCK`,
+  `CONFIRMATIONS`, `POLL_INTERVAL_MS`, `RPC_TIMEOUT_MS`, `RPC_MAX_RETRIES`,
+  `INDEXER_LOCK_ID`, `CONTRACT_DEPLOYMENTS_PATH`, `CONTRACT_ARTIFACT_PATH` et
+  `EXPECTED_GENESIS_HASH` (facultatif).
+- [`index.ts`](../indexer/src/index.ts) ouvre le pool PostgreSQL, crée le client
+  chaîne, `PostgresStore`, `SyncService` et `ContractAbiSync`, puis prend le
+  verrou consultatif de session. Un second processus sur la même chaîne
+  s'arrête avec le code `1`.
+- À chaque cycle : import des fichiers ABI, puis `SyncService.syncOnce()`. En
+  cas de succès, attente de `POLL_INTERVAL_MS`. En cas d'échec non fatal, backoff
+  exponentiel plafonné à `max(POLL_INTERVAL_MS, 30 s)`. Un `SyncError` est fatal
+  et arrête le processus avec le code `1`. `SIGINT` et `SIGTERM` terminent le
+  cycle proprement, libèrent le verrou et ferment le pool.
+- La perte de la connexion qui porte le verrou est traitée comme un arrêt
+  demandé : le verrou n'est pas libéré sur une session incertaine, le client est
+  écarté et le code de sortie vaut `1`.
+- Les journaux sont des lignes JSON ; les URL et secrets sont expurgés.
 
-```ts
-import { createPublicClient, http, parseEventLogs } from "viem";
-import { anvil } from "viem/chains";
-import { explorerDemoAbi } from "./abi";
+### Synchronisation et réorganisation
 
-const client = createPublicClient({
-  chain: anvil,
-  transport: http(process.env.RPC_URL),
-});
+[`SyncService`](../indexer/src/sync.ts) exécute un cycle idempotent :
 
-async function indexBlock(n: bigint) {
-  const block = await client.getBlock({ blockNumber: n, includeTransactions: true });
-  const receipts = await client.getBlockReceipts({ blockNumber: n });
+1. **Initialisation** : vérifie `eth_chainId`, le bloc genèse et
+   `EXPECTED_GENESIS_HASH` s'il est fourni. `chain_state` est créé avec
+   `coverage_from = START_BLOCK`. Quand `START_BLOCK > 0`, le bloc
+   `START_BLOCK - 1` sert d'ancre (`anchor_hash`) et le cycle attend qu'il soit
+   miné avant de commencer.
+2. **Observation** : `eth_blockNumber` donne la tête observée.
+3. **Réconciliation** : si la tête stockée n'est plus canonique, l'ancre de
+   couverture est vérifiée. Une ancre modifiée réinitialise la couverture
+   (`resetCoverage`, suppression des blocs, conservation de l'état de chaîne).
+   Sinon une recherche binaire entre `coverage_from` et la tête stockée trouve le
+   plus haut bloc encore canonique ; les blocs suivants sont supprimés
+   (`rollbackAfter`) puis réindexés. Une réduction de chaîne est traitée comme
+   un en-tête canonique absent.
+4. **Rattrapage** : les blocs sont lus séquentiellement avec `getBlock` et
+   `eth_getBlockReceipts`, normalisés puis validés (numéro, hash, `parentHash`,
+   indices, adresses, tailles). Chaque bloc est écrit dans une transaction SQL
+   unique. Un conflit de hash ou une course avec un nouveau bloc déclenche une
+   nouvelle lecture, jusqu'à 3 tentatives ; au-delà le cycle retourne
+   `retrying`.
+5. **Finalité** : `min(tête indexée, tête observée - CONFIRMATIONS)`, si la
+   borne atteint `coverage_from`, sinon `null`. La finalité est recalculée à
+   chaque cycle et jamais supposée définitive lors d'un reorg.
 
-  await db.tx(async (t) => {
-    await t.upsertBlock(block);
-    for (const rx of receipts) {
-      await t.upsertTransaction(rx, block);
-      const events = parseEventLogs({ abi: explorerDemoAbi, logs: rx.logs });
-      for (const ev of events) await t.upsertEvent(ev, block, rx);
-    }
-    await t.setStateLastIndexed(n);
-  });
-}
+Le cycle retourne `synced`, `waiting` ou `retrying` avec la tête observée, la
+tête indexée, la finalité, le nombre de blocs appliqués et le type de reorg
+(`none`, `rollback`, `reset`). Les blocs sont traités un par un pour respecter
+l'ordre des `parentHash` ; un commit par bloc limite la taille des transactions
+et rend la reprise simple après arrêt.
 
-export function startLive() {
-  return client.watchBlocks({
-    emitMissed: true,
-    includeTransactions: true,
-    onBlock: (b) => indexBlock(b.number),
-  });
-}
-```
+### RPC, erreurs et limites
 
-### Règles frais / statut / confirmations
+- [`chain.ts`](../indexer/src/chain.ts) configure `viem` en HTTP avec timeout.
+  [`retry.ts`](../indexer/src/retry.ts) réessaie uniquement les erreurs
+  transitoires avec un backoff exponentiel ; une erreur de normalisation, un
+  conflit de bloc ou une erreur RPC non réessayable remonte immédiatement.
+- [`lock.ts`](../indexer/src/lock.ts) utilise `pg_try_advisory_lock` sur une
+  connexion dédiée. Un événement `error` sur cette connexion notifie la perte du
+  verrou sans remettre la session dans le pool.
+- Le service utilise un polling HTTP configurable plutôt qu'un abonnement
+  WebSocket : moins d'état de connexion, latence bornée par
+  `POLL_INTERVAL_MS`.
+- Les logs sont stockés bruts dans `logs` (`address`, `topics`, `data`, index de
+  transaction et de log). L'indexeur n'écrit pas de table d'événements décodés ;
+  l'ABI conservée dans `contract_abis` sert au décodage côté lecture.
+- Une réorganisation plus profonde que `START_BLOCK` ne peut pas être comparée
+  à l'historique absent : la couverture est réinitialisée depuis l'ancre
+  courante et réindexée.
+- Les frais et les confirmations sont dérivés à la lecture :
+  `frais = gas_used * effective_gas_price`, `confirmations = head - block + 1`.
+  Aucune valeur dérivée n'est dupliquée en base.
 
-- **Confirmations** = `head - blockNumber + 1`
-- **Frais** = `gasUsed × effectiveGasPrice` (EIP-1559), affichés en ETH et gwei
-- **Statut** = `receipt.status` ∈ {`success`, `reverted`}
+### Handoff déploiement et ABI
+
+Aucune adresse de contrat n'est codée en dur. [`contracts/script/deploy.ts`](../contracts/script/deploy.ts)
+écrit un objet JSON unique dans `contracts/deployments/deployments.json`
+(`chainId`, `address`, `blockNumber`, `txHash`, `deployer`, `deployedAt`).
+[`abi.ts`](../indexer/src/abi.ts) lit ce fichier et l'artefact Hardhat
+`contracts/artifacts/src/ExplorerDemo.sol/ExplorerDemo.json` (`contractName`,
+`abi`), aux chemins configurés par `CONTRACT_DEPLOYMENTS_PATH` et
+`CONTRACT_ARTIFACT_PATH`.
+
+Les chemins relatifs sont résolus depuis la racine du dépôt. Les validations
+couvrent le JSON, le `chainId` attendu, l'adresse normalisée en minuscules, le
+`blockNumber` positif ou nul (ou `null`), le nom du contrat et un tableau ABI
+d'objets. Si un fichier est absent, le cycle suivant réessaie et le journal
+n'émet qu'une fois l'attente. Un contenu inchangé ne réécrit pas la base ; un
+contenu modifié est revalidé et réimporté. `PostgresStore.upsertContractAbi`
+insère ou met à jour `contract_abis` par adresse (`name`, `abi`, `from_block`,
+`updated_at`) sans effacer `to_block`.
 
 ## 8. Base de données (PostgreSQL)
 
-```sql
-CREATE TABLE blocks (
-  number          BIGINT PRIMARY KEY,
-  hash            CHAR(66) NOT NULL UNIQUE,
-  parent_hash     CHAR(66) NOT NULL,
-  timestamp       TIMESTAMPTZ NOT NULL,
-  miner           CHAR(42),
-  gas_used        NUMERIC NOT NULL,
-  gas_limit       NUMERIC NOT NULL,
-  base_fee_gwei   NUMERIC,
-  tx_count        INT NOT NULL DEFAULT 0,
-  indexed_at      TIMESTAMPTZ NOT NULL DEFAULT now()
-);
+Le schéma canonique est [`db/migrations/0001_init.sql`](../db/migrations/0001_init.sql),
+appliqué de façon idempotente par [`db/migrate.sh`](../db/migrate.sh) via la
+table `schema_migrations`.
 
-CREATE TABLE transactions (
-  hash              CHAR(66) PRIMARY KEY,
-  block_number      BIGINT NOT NULL REFERENCES blocks(number) ON DELETE CASCADE,
-  tx_index          INT NOT NULL,
-  from_address      CHAR(42) NOT NULL,
-  to_address        CHAR(42),
-  value_wei         NUMERIC NOT NULL,
-  gas_limit         NUMERIC,
-  gas_used          NUMERIC,
-  effective_gas_gwei NUMERIC,
-  fee_wei           NUMERIC,
-  nonce             BIGINT,
-  status            TEXT NOT NULL,          -- success | reverted
-  contract_created  CHAR(42),
-  input             TEXT,
-  indexed_at        TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX idx_tx_from  ON transactions(from_address);
-CREATE INDEX idx_tx_to    ON transactions(to_address);
-CREATE INDEX idx_tx_block ON transactions(block_number);
+| Table | Rôle | Points structurants |
+|---|---|---|
+| `chain_state` | État unique de synchronisation (`id = 1`) | `chain_id`, genèse, `coverage_from`, `anchor_hash`, tête indexée, finalité, tête observée, `last_sync_at` |
+| `blocks` | Chaîne canonique indexée | Clé `number`, `hash` unique, `parent_hash`, gaz, frais de base, `transaction_count` |
+| `transactions` | Transactions des blocs canoniques | Clé `hash`, clé étrangère vers `blocks(number) ON DELETE CASCADE`, unicité `(block_number, tx_index)` |
+| `logs` | Logs bruts des transactions | Clé `(block_hash, log_index)`, clés étrangères vers blocs et transactions en cascade, `topics TEXT[]`, `data` hexadécimal |
+| `contract_abis` | Adresse, nom et ABI JSON des contrats | Clé `address`, `abi JSONB NOT NULL`, plage `from_block` / `to_block`, `updated_at` |
 
-CREATE TABLE events (
-  id              BIGSERIAL PRIMARY KEY,
-  block_number    BIGINT NOT NULL REFERENCES blocks(number) ON DELETE CASCADE,
-  block_hash      CHAR(66) NOT NULL,
-  tx_hash         CHAR(66) NOT NULL,
-  log_index       INT NOT NULL,
-  address         CHAR(42) NOT NULL,        -- contrat émetteur
-  event_name      TEXT NOT NULL,
-  signature       TEXT,
-  args            JSONB NOT NULL DEFAULT '{}',
-  removed         BOOLEAN NOT NULL DEFAULT false,
-  UNIQUE (block_hash, tx_hash, log_index)
-);
-CREATE INDEX idx_ev_contract ON events(address);
-CREATE INDEX idx_ev_name     ON events(event_name);
-CREATE INDEX idx_ev_block    ON events(block_number);
-CREATE INDEX idx_ev_args     ON events USING GIN (args);
+Invariants et index :
 
-CREATE TABLE contracts (
-  address      CHAR(42) PRIMARY KEY,
-  name         TEXT,
-  abi          JSONB,
-  verified     BOOLEAN NOT NULL DEFAULT false,
-  first_block  BIGINT
-);
-
-CREATE TABLE indexer_state (
-  id                  INT PRIMARY KEY DEFAULT 1 CHECK (id = 1),
-  chain_id            BIGINT NOT NULL,
-  last_indexed_block  BIGINT NOT NULL DEFAULT -1,
-  last_finalized_block BIGINT NOT NULL DEFAULT -1,
-  updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-```
+- Tous les hash et adresses sont stockés en minuscules et validés par contrainte
+  `CHECK` (`0x` + 64 ou 40 hexadécimaux).
+- Les quantités EVM sont des `NUMERIC(78,0)` non signés (uint256 exact) ; les
+  colonnes dérivées comme les frais ne sont pas stockées.
+- Les blocs, transactions et logs ne contiennent que la chaîne canonique :
+  `rollbackAfter` supprime le suffixe remplacé par cascade ; `resetCoverage`
+  supprime tous les blocs mais conserve `chain_state`.
+- `applyBlock` fait un upsert de `blocks` conditionné à l'égalité des hash
+  (`ON CONFLICT (number) DO UPDATE ... WHERE blocks.hash = EXCLUDED.hash`), puis
+  remplace transactions et logs du bloc dans la même transaction SQL. Un hash
+  différent lève `BlockConflictError`.
+- Index de lecture : historique par adresse (`from_address` et `to_address` avec
+  `block_number DESC, tx_index DESC`), pagination des blocs, filtre des logs par
+  contrat et plage de blocs (`logs_address_order`), accès par transaction et par
+  index de log.
+- Les fixtures de développement sont générées par
+  [`db/fixtures.gen.mjs`](../db/fixtures.gen.mjs) dans [`db/fixtures.sql`](../db/fixtures.sql) ;
+  elles tronquent les tables de données et conservent le même format de schéma.
 
 ## 9. API REST + WebSocket
 
@@ -313,7 +322,7 @@ useEffect(() => {
 
 ## 11. Flux détaillés
 
-- **Arrivée d'un bloc** : Anvil émet un bloc → `watchBlocks` déclenche `indexBlock` → upserts + décodage logs → `indexer_state` mis à jour → WS diffuse `newBlock` → le front invalide la liste.
+- **Arrivée d'un bloc** : l'indexeur interroge `eth_blockNumber` à intervalle régulier, rattrape les blocs via `getBlock` et `eth_getBlockReceipts`, écrit blocs, transactions et logs dans une transaction SQL puis met à jour `chain_state`. Les fichiers de déploiement et d'artefact sont relus à chaque cycle ; un changement met à jour `contract_abis`. L'API expose ensuite cet état et le WebSocket notifie le front.
 - **Recherche** : l'utilisateur saisit `0x...` → `/api/search` classifie → redirige vers `/tx/:hash`, `/block/:n` ou `/address/:a`.
 - **Filtre événements** : contrat + nom d'événement + plage de blocs → `GET /contracts/:addr/events` (SQL filtré sur `address`, `event_name`, `block_number`) → tableau paginé, rafraîchi par WS.
 
@@ -326,10 +335,17 @@ chainlens/
 │   ├── script/deploy.ts
 │   └── script/seed.ts
 ├── indexer/
-│   ├── src/index.ts           # boucle + watchBlocks
-│   ├── src/decoder.ts         # parseEventLogs, ABIs
-│   ├── src/reorg.ts
-│   └── src/db.ts              # Prisma/pg
+│   ├── src/abi.ts             # déploiement + ABI vers contract_abis
+│   ├── src/chain.ts           # client viem HTTP
+│   ├── src/config.ts          # validation de l'environnement
+│   ├── src/db.ts              # PostgresStore transactionnel
+│   ├── src/index.ts           # boucle, verrou, signaux, backoff
+│   ├── src/lock.ts            # verrou consultatif de session
+│   ├── src/retry.ts           # retries RPC transitoires
+│   ├── src/rows.ts            # normalisation des blocs et reçus
+│   ├── src/sync.ts            # reprise, reorg, finalité
+│   ├── src/types.ts           # contrats internes
+│   └── test/                  # unitaires et intégrations conditionnelles
 ├── api/
 │   ├── src/server.ts          # Fastify + routes + ws
 │   └── src/routes/{blocks,txs,address,contracts,search}.ts
@@ -338,51 +354,35 @@ chainlens/
 │   ├── src/components/*
 │   └── src/lib/{api,query,ws}.ts
 ├── db/
-│   ├── schema.sql
-│   └── migrations/
+│   ├── migrations/0001_init.sql
+│   ├── migrate.sh
+│   ├── fixtures.gen.mjs
+│   └── fixtures.sql
 ├── docker-compose.yml
 ├── .env.example
 └── README.md
 ```
 
-## 13. Déploiement (docker compose)
+## 13. Déploiement local
 
-```yaml
-services:
-  chain:                      # réseau de test local
-    image: ghcr.io/foundry-rs/foundry:latest
-    entrypoint: ["anvil", "--host", "0.0.0.0", "--chain-id", "31337"]
-    ports: ["8545:8545"]
+[`docker-compose.yml`](../docker-compose.yml) fournit le socle local : Anvil
+(image Foundry épinglée par digest, un bloc par seconde, port `8545`) et
+PostgreSQL 16 (volume `pgdata`, port `5432`), avec des healthchecks.
 
-  postgres:
-    image: postgres:16
-    environment:
-      POSTGRES_USER: explorer
-      POSTGRES_PASSWORD: explorer
-      POSTGRES_DB: explorer
-    ports: ["5432:5432"]
-
-  indexer:
-    build: ./indexer
-    environment:
-      RPC_URL: http://chain:8545
-      DATABASE_URL: postgres://explorer:explorer@postgres:5432/explorer
-      CONFIRMATIONS: "12"
-    depends_on: [chain, postgres]
-
-  api:
-    build: ./api
-    environment:
-      RPC_URL: http://chain:8545
-      DATABASE_URL: postgres://explorer:explorer@postgres:5432/explorer
-    ports: ["4000:4000"]
-    depends_on: [postgres, indexer]
-
-  web:
-    build: ./web
-    ports: ["5173:80"]
-    depends_on: [api]
+```bash
+docker compose up -d chain postgres
+bash db/migrate.sh
+npm run indexer:start
 ```
+
+L'indexeur lit `RPC_URL`, `DATABASE_URL` et les autres variables décrites dans
+[`.env.example`](../.env.example), qui doivent être exportées dans
+l'environnement du processus (le fichier `.env` n'est pas chargé
+automatiquement). Le handoff contrat se fait par fichiers :
+compiler et déployer avec `npm run deploy --workspace @p33/contracts` produit
+`contracts/deployments/deployments.json`, tandis que l'artefact Hardhat fournit
+l'ABI. L'indexeur attend si ces fichiers sont absents et les importe dès leur
+apparition, sans adresse codée en dur.
 
 ## 14. Sécurité
 
@@ -395,9 +395,9 @@ services:
 
 ## 15. Tests et critères d'acceptation
 
-- **Unitaires** : classification de recherche, calcul frais/confirmations, décodeur d'événements.
-- **Intégration** : indexer un bloc fixture → vérifier `blocks/txs/events` ; test de reorg (suppression + ré-indexation).
-- **E2E** (Playwright) : rechercher un hash → page Tx correcte ; filtrer un événement ; nouveau bloc → dashboard mis à jour.
+- **Unitaires indexeur** : configuration, normalisation des blocs et reçus, retries RPC, synchronisation, reorg, finalité, verrou et handoff ABI.
+- **Intégration indexeur** (conditionnelle, PostgreSQL et Anvil requis) : reprise, verrou exclusif, reorg avec `rollbackAfter`, réinitialisation de couverture, backfill depuis `START_BLOCK` et upsert ABI.
+- **API, frontend et E2E** : classification de recherche, calcul frais/confirmations, décodeur d'événements, pages Bloc / Tx / Adresse / Contrats et mise à jour temps réel.
 
 | Exig. | Critère d'acceptation |
 |---|---|
@@ -409,7 +409,7 @@ services:
 ## 16. Plan de réalisation (4 sprints)
 
 1. **Socle** : Anvil + contrat `ExplorerDemo` + déploiement + seed ; schéma PostgreSQL ; `docker compose` minimal.
-2. **Indexeur** : backfill + `watchBlocks` + décodage ABI + reorg + reprise ; API core (`/blocks`, `/txs`, `/stats`, `/search`).
+2. **Indexeur** : backfill + polling HTTP + import ABI par fichiers + reorg + reprise ; API core (`/blocks`, `/txs`, `/stats`, `/search`).
 3. **Frontend** : dashboard, pages Bloc / Tx / Adresse, recherche, pagination.
 4. **Événements + live** : filtres par contrat, WebSocket, indicateur Live, tests E2E, rapport.
 
