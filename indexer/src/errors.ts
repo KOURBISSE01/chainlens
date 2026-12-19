@@ -1,0 +1,18 @@
+/** Erreur de cohérence détectée avant d'écrire en base. */
+export class NormalizationError extends Error {
+  override readonly name = "NormalizationError";
+}
+
+/** Le bloc existe déjà en base avec un autre hash : la chaîne a divergé. */
+export class BlockConflictError extends Error {
+  override readonly name = "BlockConflictError";
+
+  constructor(readonly blockNumber: bigint) {
+    super(`Hash différent déjà stocké pour le bloc ${blockNumber}`);
+  }
+}
+
+/** L'état attendu est absent ou incohérent avec l'opération demandée. */
+export class StoreStateError extends Error {
+  override readonly name = "StoreStateError";
+}
