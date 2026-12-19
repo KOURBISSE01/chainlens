@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { checksum, formatEth, shortHex } from "../lib/format";
 import { TxTable } from "../components/tables";
-import { Card, ErrorState, Loading } from "../components/ui";
+import { Card, ErrorState, LoadMoreButton, Loading } from "../components/ui";
 
 export function AddressPage(): JSX.Element {
   const { address = "" } = useParams();
@@ -20,7 +20,7 @@ export function AddressPage(): JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-sm text-fg-muted">
         <Link to="/" className="link">
           Accueil
         </Link>
@@ -32,13 +32,13 @@ export function AddressPage(): JSX.Element {
       <Card>
         <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
           <div className="sm:col-span-2">
-            <dt className="text-xs uppercase tracking-wide text-slate-500">Adresse</dt>
+            <dt className="text-xs uppercase tracking-wide text-fg-muted">Adresse</dt>
             <dd className="mono break-all" title={checksum(address)} data-testid="address-value">
               {address}
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-slate-500">Transactions indexées</dt>
+            <dt className="text-xs uppercase tracking-wide text-fg-muted">Transactions indexées</dt>
             <dd className="tabular-nums">
               {txs.data !== undefined
                 ? txs.hasNextPage
@@ -48,14 +48,14 @@ export function AddressPage(): JSX.Element {
             </dd>
           </div>
           <div>
-            <dt className="text-xs uppercase tracking-wide text-slate-500">Contrat connu</dt>
+            <dt className="text-xs uppercase tracking-wide text-fg-muted">Contrat connu</dt>
             <dd>
               {knownContract !== undefined ? (
                 <Link to={`/contracts/${knownContract.address}`} className="link">
                   {knownContract.name ?? "Contrat"} (voir les événements)
                 </Link>
               ) : (
-                <span className="text-slate-500">Non (compte externe ou contrat inconnu)</span>
+                <span className="text-fg-muted">Non (compte externe ou contrat inconnu)</span>
               )}
             </dd>
           </div>
@@ -67,20 +67,11 @@ export function AddressPage(): JSX.Element {
         {txs.isError ? <ErrorState error={txs.error} /> : null}
         {!txs.isLoading && !txs.isError ? <TxTable transactions={transactions} /> : null}
         {txs.hasNextPage ? (
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              onClick={() => void txs.fetchNextPage()}
-              disabled={txs.isFetchingNextPage}
-              className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
-            >
-              {txs.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-            </button>
-          </div>
+          <LoadMoreButton onClick={() => void txs.fetchNextPage()} loading={txs.isFetchingNextPage} />
         ) : null}
       </Card>
       {transactions[0] !== undefined ? (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-fg-subtle">
           Dernière activité : {formatEth(transactions[0].valueWei)} au bloc #{transactions[0].blockNumber} ({shortHex(transactions[0].hash, 10, 6)})
         </p>
       ) : null}

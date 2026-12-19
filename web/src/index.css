@@ -1,26 +1,147 @@
 @import "tailwindcss";
 
-@theme {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+/* ------------------------------------------------------------------ */
+/* Design tokens (light + dark), role-based. Contrast checked against */
+/* WCAG 2.2 AA with replica-design/contrast.py.                        */
+/* ------------------------------------------------------------------ */
+
+@theme inline {
+  --font-sans: "Fira Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-warning: var(--warning);
+  --color-ring: var(--ring);
 }
 
-html,
-body,
-#root {
-  min-height: 100%;
+:root {
+  color-scheme: light;
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-muted: #f1f5f9;
+  --border: #e2e8f0;
+  --border-strong: #64748b;
+  --fg: #0f172a;
+  --fg-muted: #475569;
+  --fg-subtle: #5b6b82;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --on-accent: #ffffff;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --success-border: #a7f3d0;
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --danger-border: #fecaca;
+  --warning: #b45309;
+  --ring: #2563eb;
 }
 
-body {
-  @apply bg-slate-50 text-slate-900 antialiased;
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0b1220;
+    --surface: #111a2e;
+    --surface-muted: #18233b;
+    --border: #24314d;
+    --border-strong: #64748b;
+    --fg: #e2e8f0;
+    --fg-muted: #a8b3c7;
+    --fg-subtle: #94a3b8;
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --on-accent: #0b1220;
+    --success: #6ee7b7;
+    --success-soft: #0b2a1f;
+    --success-border: #14532d;
+    --danger: #fca5a5;
+    --danger-soft: #2a1014;
+    --danger-border: #7f1d1d;
+    --warning: #fcd34d;
+    --ring: #60a5fa;
+  }
 }
 
-code,
-.mono {
-  font-family: var(--font-mono);
-  font-size: 0.85em;
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+
+  body {
+    @apply bg-bg text-fg antialiased;
+  }
+
+  :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
 }
 
-a.link {
-  @apply text-sky-700 hover:text-sky-900 hover:underline;
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-on-accent hover:bg-accent-hover;
+  }
+
+  .btn-secondary {
+    @apply border border-border-strong bg-surface text-fg hover:bg-surface-muted;
+  }
+
+  .field {
+    @apply rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-fg outline-none transition-colors duration-200 placeholder:text-fg-subtle focus:border-accent focus:ring-2 focus:ring-accent/20;
+  }
+
+  .label {
+    @apply text-xs font-medium uppercase tracking-wide text-fg-muted;
+  }
+
+  .card {
+    @apply rounded-xl border border-border bg-surface shadow-sm;
+  }
+
+  .link {
+    @apply text-accent underline-offset-2 transition-colors duration-200 hover:text-accent-hover hover:underline;
+  }
+
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 0.85em;
+    font-variant-numeric: tabular-nums;
+  }
 }

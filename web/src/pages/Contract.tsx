@@ -12,7 +12,7 @@ export function ContractPage(): JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-sm text-fg-muted">
         <Link to="/contracts" className="link">
           Contrats
         </Link>
@@ -20,7 +20,7 @@ export function ContractPage(): JSX.Element {
         <span className="mono">{shortHex(address, 10, 8)}</span>
       </div>
       <h1 className="text-2xl font-semibold tracking-tight">
-        {contract?.name ?? "Contrat"} <span className="mono text-base font-normal text-slate-500">{address}</span>
+        {contract?.name ?? "Contrat"} <span className="mono text-base font-normal text-fg-muted">{address}</span>
       </h1>
 
       {contracts.isLoading ? <Loading /> : null}
@@ -29,18 +29,18 @@ export function ContractPage(): JSX.Element {
         <Card>
           <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Adresse</dt>
+              <dt className="text-xs uppercase tracking-wide text-fg-muted">Adresse</dt>
               <dd className="mono break-all" title={checksum(contract.address)}>
                 {contract.address}
               </dd>
             </div>
             <div>
-              <dt className="text-xs uppercase tracking-wide text-slate-500">Premier bloc</dt>
+              <dt className="text-xs uppercase tracking-wide text-fg-muted">Premier bloc</dt>
               <dd className="tabular-nums">{contract.fromBlock === null ? "—" : `#${contract.fromBlock}`}</dd>
             </div>
             <div className="sm:col-span-2">
-              <dt className="text-xs uppercase tracking-wide text-slate-500">ABI enregistrée</dt>
-              <dd className="text-slate-600">
+              <dt className="text-xs uppercase tracking-wide text-fg-muted">ABI enregistrée</dt>
+              <dd className="text-fg-muted">
                 {contract.abi.length === 0
                   ? "Aucune ABI (les logs sont affichés bruts)."
                   : `${contract.abi.length} entrée(s) ABI.`}
@@ -53,7 +53,7 @@ export function ContractPage(): JSX.Element {
       <EventTable address={address} />
 
       {contract !== undefined && contract.abi.length > 0 ? (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-fg-subtle">
           Décodage ABI disponible pour :{" "}
           {contract.abi
             .flatMap((entry) =>

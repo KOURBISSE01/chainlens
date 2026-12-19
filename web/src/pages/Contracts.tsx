@@ -14,11 +14,11 @@ export function ContractsPage(): JSX.Element {
         {query.isLoading ? <Loading /> : null}
         {query.isError ? <ErrorState error={query.error} /> : null}
         {query.data !== undefined && query.data.length === 0 ? (
-          <p className="text-sm text-slate-500">Aucun contrat enregistré dans contract_abis.</p>
+          <p className="text-sm text-fg-muted">Aucun contrat enregistré dans contract_abis.</p>
         ) : null}
         {query.data !== undefined && query.data.length > 0 ? (
           <table className="w-full text-left text-sm" data-testid="contract-table">
-            <thead className="text-xs uppercase tracking-wide text-slate-500">
+            <thead className="text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="py-2 pr-4 font-medium">Adresse</th>
                 <th className="py-2 pr-4 font-medium">Nom</th>
@@ -26,9 +26,9 @@ export function ContractsPage(): JSX.Element {
                 <th className="py-2 font-medium">ABI</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {query.data.map((contract) => (
-                <tr key={contract.address} className="hover:bg-slate-50">
+                <tr key={contract.address} className="hover:bg-surface-muted">
                   <td className="py-2 pr-4">
                     <Link to={`/contracts/${contract.address}`} className="link mono" title={checksum(contract.address)}>
                       {shortHex(contract.address, 10, 8)}

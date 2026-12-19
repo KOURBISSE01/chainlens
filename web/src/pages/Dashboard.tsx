@@ -84,7 +84,7 @@ export function DashboardPage(): JSX.Element {
       </div>
 
       {status.data?.chain !== undefined ? (
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-fg-muted">
           Réseau {status.data.chain.networkName} · chainId{" "}
           <span className="mono">{status.data.chain.chainId}</span>
         </p>

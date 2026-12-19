@@ -19,7 +19,7 @@ export function TransactionPage(): JSX.Element {
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2 text-sm text-slate-500">
+      <div className="flex items-center gap-2 text-sm text-fg-muted">
         <Link to="/transactions" className="link">
           Transactions
         </Link>
@@ -35,38 +35,38 @@ export function TransactionPage(): JSX.Element {
           <Card>
             <dl className="grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
               <div className="sm:col-span-2">
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Hash</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Hash</dt>
                 <dd className="mono break-all" data-testid="tx-hash">
                   {query.data.hash}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Statut</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Statut</dt>
                 <dd data-testid="tx-status">
                   <StatusBadge status={query.data.status} />
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Confirmations</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Confirmations</dt>
                 <dd className="tabular-nums" data-testid="tx-confirmations">
                   {query.data.confirmations === null ? "—" : query.data.confirmations}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Bloc</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Bloc</dt>
                 <dd>
                   <Link to={`/block/${query.data.blockNumber}`} className="link tabular-nums">
                     #{query.data.blockNumber}
                   </Link>{" "}
-                  <span className="text-xs text-slate-400">(index {query.data.txIndex})</span>
+                  <span className="text-xs text-fg-subtle">(index {query.data.txIndex})</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Horodatage du bloc</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Horodatage du bloc</dt>
                 <dd>{block.data === undefined ? "…" : formatDate(block.data.timestamp)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">De</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">De</dt>
                 <dd className="mono break-all">
                   <Link to={`/address/${query.data.from}`} className="link" title={checksum(query.data.from)}>
                     {query.data.from}
@@ -74,7 +74,7 @@ export function TransactionPage(): JSX.Element {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Vers</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Vers</dt>
                 <dd className="mono break-all">
                   {query.data.to !== null ? (
                     <Link to={`/address/${query.data.to}`} className="link" title={checksum(query.data.to)}>
@@ -93,37 +93,37 @@ export function TransactionPage(): JSX.Element {
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Valeur</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Valeur</dt>
                 <dd className="tabular-nums">{formatEth(query.data.valueWei)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Frais</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Frais</dt>
                 <dd className="tabular-nums" data-testid="tx-fee">
                   {formatEth(query.data.feeWei)}
-                  <span className="ml-2 text-xs text-slate-500">({formatGwei(query.data.feeWei)})</span>
+                  <span className="ml-2 text-xs text-fg-muted">({formatGwei(query.data.feeWei)})</span>
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Gas utilisé / limite</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Gas utilisé / limite</dt>
                 <dd className="tabular-nums">
                   {query.data.gasUsed} / {query.data.gasLimit}
                 </dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Prix effectif du gas</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Prix effectif du gas</dt>
                 <dd className="tabular-nums">{formatGwei(query.data.effectiveGasPriceWei)}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Nonce</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Nonce</dt>
                 <dd className="tabular-nums">{query.data.nonce}</dd>
               </div>
               <div>
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Type</dt>
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Type</dt>
                 <dd className="tabular-nums">{query.data.type ?? "—"}</dd>
               </div>
               <div className="sm:col-span-2">
-                <dt className="text-xs uppercase tracking-wide text-slate-500">Input</dt>
-                <dd className="mono max-h-32 overflow-auto break-all rounded bg-slate-50 p-2 text-xs">
+                <dt className="text-xs uppercase tracking-wide text-fg-muted">Input</dt>
+                <dd className="mono max-h-32 overflow-auto break-all rounded bg-surface-muted p-2 text-xs">
                   {query.data.input}
                 </dd>
               </div>
@@ -132,12 +132,12 @@ export function TransactionPage(): JSX.Element {
 
           <Card title={`Logs (${query.data.logs.length})`}>
             {query.data.logs.length === 0 ? (
-              <p className="text-sm text-slate-500">Aucun log émis par cette transaction.</p>
+              <p className="text-sm text-fg-muted">Aucun log émis par cette transaction.</p>
             ) : (
               <ul className="space-y-3" data-testid="tx-logs">
                 {query.data.logs.map((log) => (
-                  <li key={`${log.blockHash}:${log.logIndex}`} className="rounded-lg border border-slate-200 p-3 text-sm">
-                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-slate-500">
+                  <li key={`${log.blockHash}:${log.logIndex}`} className="rounded-lg border border-border p-3 text-sm">
+                    <div className="flex flex-wrap gap-x-6 gap-y-1 text-xs text-fg-muted">
                       <span>log #{log.logIndex}</span>
                       <span>
                         contrat{" "}

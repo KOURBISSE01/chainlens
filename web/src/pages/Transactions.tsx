@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
 import { TxTable } from "../components/tables";
-import { Card, ErrorState, Loading } from "../components/ui";
+import { Card, ErrorState, LoadMoreButton, Loading } from "../components/ui";
 
 export function TransactionsPage(): JSX.Element {
   const query = useInfiniteQuery({
@@ -20,16 +20,7 @@ export function TransactionsPage(): JSX.Element {
         {query.isError ? <ErrorState error={query.error} /> : null}
         {!query.isLoading && !query.isError ? <TxTable transactions={transactions} /> : null}
         {query.hasNextPage ? (
-          <div className="mt-4 flex justify-center">
-            <button
-              type="button"
-              onClick={() => void query.fetchNextPage()}
-              disabled={query.isFetchingNextPage}
-              className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
-            >
-              {query.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-            </button>
-          </div>
+          <LoadMoreButton onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} />
         ) : null}
       </Card>
     </div>

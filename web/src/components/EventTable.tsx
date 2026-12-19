@@ -3,7 +3,7 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import type { RawLog } from "@p33/shared";
 import { api, type EventFilters } from "../lib/api";
 import { shortHex } from "../lib/format";
-import { Card, Empty, ErrorState, Loading } from "./ui";
+import { Card, Empty, ErrorState, LoadMoreButton, Loading } from "./ui";
 import { Link } from "react-router-dom";
 
 interface EventTableProps {
@@ -54,7 +54,7 @@ export function EventTable({
             setApplied({ fromBlock, toBlock });
           }}
         >
-          <label className="flex flex-col text-xs font-medium text-slate-600">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             Bloc de début
             <input
               name="fromBlock"
@@ -62,10 +62,10 @@ export function EventTable({
               onChange={(event) => setFromBlock(event.target.value)}
               inputMode="numeric"
               placeholder="0"
-              className="mt-1 w-28 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal"
+              className="field mt-1 w-28 font-normal"
             />
           </label>
-          <label className="flex flex-col text-xs font-medium text-slate-600">
+          <label className="flex flex-col text-xs font-medium text-fg-muted">
             Bloc de fin
             <input
               name="toBlock"
@@ -73,19 +73,16 @@ export function EventTable({
               onChange={(event) => setToBlock(event.target.value)}
               inputMode="numeric"
               placeholder="39"
-              className="mt-1 w-28 rounded-md border border-slate-300 px-2 py-1 text-sm font-normal"
+              className="field mt-1 w-28 font-normal"
             />
           </label>
-          <button
-            type="submit"
-            className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800"
-          >
+          <button type="submit" className="btn btn-primary">
             Filtrer
           </button>
           {(applied.fromBlock !== "" || applied.toBlock !== "") && (
             <button
               type="button"
-              className="rounded-md border border-slate-300 px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50"
+              className="btn btn-secondary"
               onClick={() => {
                 setFromBlock("");
                 setToBlock("");
@@ -106,7 +103,7 @@ export function EventTable({
       {logs.length > 0 ? (
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="event-table">
-            <thead className="text-xs uppercase tracking-wide text-slate-500">
+            <thead className="text-xs uppercase tracking-wide text-fg-muted">
               <tr>
                 <th className="py-2 pr-4 font-medium">Bloc</th>
                 <th className="py-2 pr-4 font-medium">Log</th>
@@ -115,33 +112,33 @@ export function EventTable({
                 <th className="py-2 font-medium">Topics</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-border">
               {logs.map((log) => (
                 <tr
                   key={`${log.blockHash}:${log.logIndex}`}
-                  className="hover:bg-slate-50"
+                  className="transition-colors duration-150 hover:bg-surface-muted"
                   data-testid="event-row"
                   data-block={log.blockNumber}
                 >
-                  <td className="py-2 pr-4 tabular-nums">
+                  <td className="py-2.5 pr-4 tabular-nums">
                     <Link to={`/block/${log.blockNumber}`} className="link">
                       #{log.blockNumber}
                     </Link>
                   </td>
-                  <td className="py-2 pr-4 tabular-nums">{log.logIndex}</td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2.5 pr-4 tabular-nums">{log.logIndex}</td>
+                  <td className="py-2.5 pr-4">
                     <Link to={`/tx/${log.txHash}`} className="link mono" title={log.txHash}>
                       {shortHex(log.txHash, 10, 6)}
                     </Link>
                   </td>
-                  <td className="py-2 pr-4">
+                  <td className="py-2.5 pr-4">
                     <Link to={`/address/${log.address}`} className="link mono" title={log.address}>
                       {shortHex(log.address, 8, 6)}
                     </Link>
                   </td>
-                  <td className="py-2 mono text-xs text-slate-600">
+                  <td className="mono py-2.5 text-xs text-fg-muted">
                     <span title={log.topics[0] ?? ""}>{log.topics[0] !== undefined ? shortHex(log.topics[0], 10, 6) : ""}</span>
-                    {log.topics.length > 1 ? <span className="text-slate-400"> (+{log.topics.length - 1})</span> : null}
+                    {log.topics.length > 1 ? <span className="text-fg-subtle"> (+{log.topics.length - 1})</span> : null}
                   </td>
                 </tr>
               ))}
@@ -151,19 +148,10 @@ export function EventTable({
       ) : null}
 
       {query.hasNextPage ? (
-        <div className="mt-4 flex justify-center">
-          <button
-            type="button"
-            onClick={() => void query.fetchNextPage()}
-            disabled={query.isFetchingNextPage}
-            className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
-          >
-            {query.isFetchingNextPage ? "Chargement…" : "Charger plus"}
-          </button>
-        </div>
+        <LoadMoreButton onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} />
       ) : null}
       {query.data?.pages[0]?.chainAnchor != null ? (
-        <div className="mt-3 text-right text-xs text-slate-400">
+        <div className="mt-3 text-right text-xs text-fg-subtle">
           tip : <span className="mono">{shortHex(query.data.pages[0].chainAnchor, 10, 6)}</span>
         </div>
       ) : null}

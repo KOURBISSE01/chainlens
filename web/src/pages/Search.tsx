@@ -27,13 +27,13 @@ export function SearchPage(): JSX.Element {
       <h1 className="text-2xl font-semibold tracking-tight">Recherche</h1>
       <SearchBar initial={q} />
       {q.trim() === "" ? (
-        <p className="text-sm text-slate-500">Saisissez un numéro de bloc, un hash ou une adresse.</p>
+        <p className="text-sm text-fg-muted">Saisissez un numéro de bloc, un hash ou une adresse.</p>
       ) : null}
       {query.isLoading ? <Loading label="Recherche…" /> : null}
       {query.isError ? <ErrorState error={query.error} /> : null}
       {query.data !== undefined && target !== null ? (
         <Card>
-          <p className="text-sm text-slate-700">
+          <p className="text-sm text-fg">
             Type détecté : <strong>{query.data.kind}</strong>
           </p>
           <p className="mt-1 mono break-all text-sm">{query.data.target}</p>

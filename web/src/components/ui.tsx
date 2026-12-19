@@ -7,32 +7,31 @@ import { ApiClientError } from "../lib/api";
 export function LiveIndicator(): JSX.Element {
   const live = useLive();
   const label = live.state === "live" ? "Live" : live.state === "connecting" ? "Connexion…" : "Hors ligne";
-  const dot =
-    live.state === "live" ? "bg-emerald-500" : live.state === "connecting" ? "bg-amber-400" : "bg-rose-500";
+  const dot = live.state === "live" ? "bg-success" : live.state === "connecting" ? "bg-warning" : "bg-danger";
   return (
     <span
       data-testid="live-indicator"
       data-state={live.state}
-      className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-700"
+      className="inline-flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs font-medium text-fg"
     >
       <span className={`h-2 w-2 rounded-full ${dot}`} aria-hidden="true" />
       {label}
-      {live.indexedHead !== null ? <span className="text-slate-400">· #{live.indexedHead}</span> : null}
+      {live.indexedHead !== null ? <span className="text-fg-subtle">· #{live.indexedHead}</span> : null}
     </span>
   );
 }
 
 export function Layout({ children }: { children: ReactNode }): JSX.Element {
   const navClass = ({ isActive }: { isActive: boolean }) =>
-    `rounded-md px-3 py-1.5 text-sm font-medium transition ${
-      isActive ? "bg-slate-900 text-white" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+    `rounded-md px-3 py-1.5 text-sm font-medium transition-colors duration-200 ${
+      isActive ? "bg-accent text-on-accent" : "text-fg-muted hover:bg-surface-muted hover:text-fg"
     }`;
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="border-b border-slate-200 bg-white">
+      <header className="sticky top-0 z-10 border-b border-border bg-surface/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-4 px-4 py-3">
-          <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <span className="grid h-7 w-7 place-items-center rounded-md bg-slate-900 text-xs font-bold text-white">
+          <Link to="/" className="flex items-center gap-2 text-lg font-semibold tracking-tight text-fg">
+            <span className="grid h-7 w-7 place-items-center rounded-md bg-accent text-xs font-bold text-on-accent">
               CL
             </span>
             ChainLens
@@ -58,7 +57,7 @@ export function Layout({ children }: { children: ReactNode }): JSX.Element {
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6">{children}</main>
-      <footer className="border-t border-slate-200 bg-white px-4 py-3 text-center text-xs text-slate-500">
+      <footer className="border-t border-border bg-surface px-4 py-3 text-center text-xs text-fg-muted">
         ChainLens · Projet 33 · Explorateur EVM de réseau de test
       </footer>
     </div>
@@ -81,14 +80,11 @@ export function SearchBar({ initial = "" }: { initial?: string }): JSX.Element {
         value={value}
         onChange={(event) => setValue(event.target.value)}
         placeholder="N° de bloc, hash de transaction ou adresse 0x…"
-        className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm shadow-sm outline-none focus:border-sky-500 focus:ring-2 focus:ring-sky-100"
+        className="field w-full"
         autoComplete="off"
         spellCheck={false}
       />
-      <button
-        type="submit"
-        className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
-      >
+      <button type="submit" className="btn btn-primary shrink-0">
         Rechercher
       </button>
     </form>
@@ -97,10 +93,10 @@ export function SearchBar({ initial = "" }: { initial?: string }): JSX.Element {
 
 export function Card({ title, children, actions }: { title?: string; children: ReactNode; actions?: ReactNode }): JSX.Element {
   return (
-    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+    <section className="card">
       {title !== undefined ? (
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500">{title}</h2>
+        <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <h2 className="text-sm font-semibold uppercase tracking-wide text-fg-muted">{title}</h2>
           {actions}
         </div>
       ) : null}
@@ -111,10 +107,20 @@ export function Card({ title, children, actions }: { title?: string; children: R
 
 export function StatCard({ label, value, hint }: { label: string; value: string; hint?: string }): JSX.Element {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div className="text-xs font-medium uppercase tracking-wide text-slate-500">{label}</div>
-      <div className="mt-1 truncate text-2xl font-semibold tabular-nums">{value}</div>
-      {hint !== undefined ? <div className="mt-1 text-xs text-slate-500">{hint}</div> : null}
+    <div className="card p-4">
+      <div className="label">{label}</div>
+      <div className="mt-1 truncate text-2xl font-semibold tabular-nums text-fg">{value}</div>
+      {hint !== undefined ? <div className="mt-1 text-xs text-fg-subtle">{hint}</div> : null}
+    </div>
+  );
+}
+
+export function LoadMoreButton({ onClick, loading }: { onClick: () => void; loading: boolean }): JSX.Element {
+  return (
+    <div className="mt-4 flex justify-center">
+      <button type="button" onClick={onClick} disabled={loading} className="btn btn-secondary">
+        {loading ? "Chargement…" : "Charger plus"}
+      </button>
     </div>
   );
 }
@@ -122,8 +128,8 @@ export function StatCard({ label, value, hint }: { label: string; value: string;
 export function StatusBadge({ status }: { status: "success" | "reverted" }): JSX.Element {
   const cls =
     status === "success"
-      ? "bg-emerald-50 text-emerald-700 ring-emerald-200"
-      : "bg-rose-50 text-rose-700 ring-rose-200";
+      ? "bg-success-soft text-success ring-success-border"
+      : "bg-danger-soft text-danger ring-danger-border";
   return (
     <span className={`inline-flex rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${cls}`}>
       {status === "success" ? "Succès" : "Revert"}
@@ -133,8 +139,8 @@ export function StatusBadge({ status }: { status: "success" | "reverted" }): JSX
 
 export function Loading({ label = "Chargement…" }: { label?: string }): JSX.Element {
   return (
-    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-slate-500">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-slate-300 border-t-slate-700" aria-hidden="true" />
+    <div role="status" className="flex items-center justify-center gap-2 py-10 text-sm text-fg-muted">
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-border-strong border-t-accent" aria-hidden="true" />
       {label}
     </div>
   );
@@ -143,16 +149,16 @@ export function Loading({ label = "Chargement…" }: { label?: string }): JSX.El
 export function ErrorState({ error }: { error: unknown }): JSX.Element {
   const code = error instanceof ApiClientError ? error.code : undefined;
   return (
-    <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+    <div role="alert" className="rounded-lg border border-danger-border bg-danger-soft p-4 text-sm text-danger">
       <div className="font-medium">Impossible de charger les données</div>
       <div className="mt-1">{errorMessage(error)}</div>
-      {code !== undefined ? <div className="mt-1 text-xs text-rose-600">code : {code}</div> : null}
+      {code !== undefined ? <div className="mt-1 text-xs opacity-80">code : {code}</div> : null}
     </div>
   );
 }
 
 export function Empty({ label = "Aucun résultat." }: { label?: string }): JSX.Element {
-  return <div className="py-8 text-center text-sm text-slate-500">{label}</div>;
+  return <div className="py-8 text-center text-sm text-fg-muted">{label}</div>;
 }
 
 export function AddressLink({ address, label }: { address: string; label?: string }): JSX.Element {
