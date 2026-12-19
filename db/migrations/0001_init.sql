@@ -1,4 +1,4 @@
--- 0001_init.sql — schéma v1 de l'explorateur (Projet 33)
+-- 0001_init.sql : schéma v1 de l'explorateur (Projet 33)
 --
 -- Principes :
 --   * hash et adresses en TEXT minuscule, validés par regex ;

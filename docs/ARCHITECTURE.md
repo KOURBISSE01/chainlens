@@ -1,6 +1,6 @@
-# Architecture technique — Explorateur de blockchain
+# Architecture technique : Explorateur de blockchain
 
-> Projet 33 — Master DSBD & IA — Sécurité de données et Blockchain
+> Projet 33 · Master DSBD & IA · Sécurité de données et Blockchain
 >
 > Document de conception. Le schéma appliqué fait foi dans
 > [`db/migrations/0001_init.sql`](../db/migrations/0001_init.sql) et le contrat
@@ -22,7 +22,7 @@ de recherche/filtrage et un **frontend React** avec mise à jour temps réel.
 | **F3** | Affichage des frais, du statut et des confirmations d'une transaction |
 | **F4** | Filtrage des événements par contrat + mise à jour de l'index à l'arrivée de nouveaux blocs |
 
-## 2. Périmètre fonctionnel — traçabilité
+## 2. Périmètre fonctionnel : traçabilité
 
 | Exig. | Fonctionnalité | Module / livrable |
 |---|---|---|
@@ -114,7 +114,7 @@ contract ExplorerDemo {
 }
 ```
 
-## 7. Indexeur — pipeline
+## 7. Indexeur : pipeline
 
 ### Boucle principale
 

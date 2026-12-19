@@ -1,18 +1,18 @@
-# ChainLens — Explorateur de blockchain EVM
+# ChainLens : Explorateur de blockchain EVM
 
-Explorateur de blockchain type Etherscan pour réseau de test EVM (Projet 33 — Master DSBD & IA).
+Explorateur de blockchain type Etherscan pour réseau de test EVM (Projet 33, Master DSBD & IA).
 L'objectif est d'indexer les blocs, transactions et événements de contrats dans PostgreSQL, d'exposer une **API REST + WebSocket**, et de proposer un **frontend React** avec mise à jour en temps réel.
 
-> **Projet académique** (Master DSBD & IA — Sécurité de données et Blockchain) · Équipe de 2 développeurs · Réalisation en 1 semaine.
+> **Projet académique** (Master DSBD & IA, Sécurité de données et Blockchain) · Équipe de 2 développeurs · Réalisation en 1 semaine.
 >
 > **État actuel** : socle en place (schéma SQL, contrat `ExplorerDemo`, types partagés). L'indexeur, l'API et le frontend restent à implémenter.
 
 ## Fonctionnalités
 
-- [ ] **F1** — Indexation des blocs, transactions et événements de contrats
-- [ ] **F2** — Recherche par numéro de bloc, hash de transaction ou adresse
-- [ ] **F3** — Affichage des frais, du statut et des confirmations d'une transaction
-- [ ] **F4** — Filtrage des événements par contrat + mise à jour de l'index en direct
+- [ ] **F1** : Indexation des blocs, transactions et événements de contrats
+- [ ] **F2** : Recherche par numéro de bloc, hash de transaction ou adresse
+- [ ] **F3** : Affichage des frais, du statut et des confirmations d'une transaction
+- [ ] **F4** : Filtrage des événements par contrat + mise à jour de l'index en direct
 
 ## Stack Technique
 

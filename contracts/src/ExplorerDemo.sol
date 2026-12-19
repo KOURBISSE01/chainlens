@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity 0.8.24;
 
-/// @title ExplorerDemo — source d'événements et de transactions pour l'explorateur.
+/// @title ExplorerDemo - source d'événements et de transactions pour l'explorateur.
 /// @notice Contrat volontairement simple : trois événements, une création, une vente,
 ///         une note libre. Le script `seed` s'en sert pour produire du trafic indexable.
 contract ExplorerDemo {

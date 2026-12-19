@@ -144,7 +144,7 @@ const ts = (sec) => `to_timestamp(${sec})`;
 const arr = (xs) => "ARRAY[" + xs.map(q) + "]::text[]";
 
 const out = [];
-out.push("-- Généré par db/fixtures.gen.mjs — NE PAS ÉDITER À LA MAIN.");
+out.push("-- Généré par db/fixtures.gen.mjs, NE PAS ÉDITER À LA MAIN.");
 out.push("-- Jeu de données de développement : 40 blocs, transactions mixtes, un revert,");
 out.push("-- événements sur deux contrats. À charger après les migrations :");
 out.push("--   npm run db:fixtures");

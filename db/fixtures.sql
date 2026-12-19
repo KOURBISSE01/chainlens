@@ -1,4 +1,4 @@
--- Généré par db/fixtures.gen.mjs — NE PAS ÉDITER À LA MAIN.
+-- Généré par db/fixtures.gen.mjs, NE PAS ÉDITER À LA MAIN.
 -- Jeu de données de développement : 40 blocs, transactions mixtes, un revert,
 -- événements sur deux contrats. À charger après les migrations :
 --   npm run db:fixtures

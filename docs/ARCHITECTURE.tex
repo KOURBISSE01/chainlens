@@ -13,6 +13,7 @@
 \usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
 \setlist{nosep,leftmargin=*}
+\setlist[itemize]{label=\textbullet}
 \titleformat{\section}{\large\bfseries\color{blue!55!black}}{\thesection}{0.6em}{}
 \titleformat{\subsection}{\normalsize\bfseries\color{blue!45!black}}{\thesubsection}{0.5em}{}
 \lstset{basicstyle=\ttfamily\footnotesize,breaklines=true,frame=single,
@@ -24,9 +25,9 @@
 \setlength{\emergencystretch}{3em}
 \tolerance=3000
 
-\title{\textbf{Projet 33 --- Explorateur de blockchain\\ pour un réseau de test}\\[6pt]
+\title{\textbf{Projet 33 : Explorateur de blockchain\\ pour un réseau de test}\\[6pt]
 \large Architecture technique complète et plan de réalisation}
-\author{Master DSBD \& IA --- Sécurité de données et Blockchain}
+\author{Master DSBD \& IA, Sécurité de données et Blockchain}
 \date{}
 
 \begin{document}
@@ -45,7 +46,7 @@ Le projet consiste à construire un \textbf{explorateur de blockchain} (type Eth
 \item Filtrage des événements par contrat et mise à jour de l'index à l'arrivée de nouveaux blocs.
 \end{enumerate}
 
-\section{Périmètre fonctionnel --- traçabilité}
+\section{Périmètre fonctionnel : traçabilité}
 \begin{center}\small
 \begin{tabular}{p{1.1cm}p{6.2cm}p{7.4cm}}
 \toprule
@@ -167,7 +168,7 @@ contract ExplorerDemo {
 }
 \end{lstlisting}
 
-\section{Indexeur --- pipeline}
+\section{Indexeur : pipeline}
 \subsection*{Boucle principale}
 \begin{enumerate}
 \item Lire \texttt{last\_indexed\_block} dans \texttt{indexer\_state} (reprise) ; sinon \texttt{START\_BLOCK}.
