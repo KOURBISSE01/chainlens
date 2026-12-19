@@ -21,3 +21,8 @@ export class StoreStateError extends Error {
 export class SyncError extends Error {
   override readonly name = "SyncError";
 }
+
+/** Le déploiement ou l'artefact du contrat est absent, illisible ou incohérent. */
+export class ContractAbiError extends Error {
+  override readonly name = "ContractAbiError";
+}

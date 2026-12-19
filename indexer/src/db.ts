@@ -6,6 +6,7 @@ import { BlockConflictError, StoreStateError } from "./errors.js";
 import type {
   ApplyBlockInput,
   ChainState,
+  ContractAbiRecord,
   IndexerStore,
   InitialState,
   StoredBlock,
@@ -265,6 +266,24 @@ export class PostgresStore implements IndexerStore {
       [observedHead.toString(), finalizedNumber === null ? null : finalizedNumber.toString()],
     );
     if (result.rowCount !== 1) throw new StoreStateError("chain_state absente");
+  }
+
+  async upsertContractAbi(record: ContractAbiRecord): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO contract_abis (address, name, abi, from_block, updated_at)
+       VALUES ($1, $2, $3::jsonb, $4::bigint, now())
+       ON CONFLICT (address) DO UPDATE SET
+         name = EXCLUDED.name,
+         abi = EXCLUDED.abi,
+         from_block = COALESCE(EXCLUDED.from_block, contract_abis.from_block),
+         updated_at = now()`,
+      [
+        record.address,
+        record.name,
+        JSON.stringify(record.abi),
+        record.fromBlock === null ? null : record.fromBlock.toString(),
+      ],
+    );
   }
 
   async rollbackAfter(fork: StoredBlock): Promise<void> {

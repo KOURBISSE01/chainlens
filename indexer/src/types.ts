@@ -142,6 +142,13 @@ export interface StoredBlock {
   parentHash: Hex;
 }
 
+export interface ContractAbiRecord {
+  address: Address;
+  name: string;
+  abi: readonly unknown[];
+  fromBlock: bigint | null;
+}
+
 export interface InitialState {
   chainId: bigint;
   networkName: string;

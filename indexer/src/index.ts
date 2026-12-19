@@ -1,3 +1,4 @@
+import { ContractAbiSync } from "./abi.js";
 import { createViemChainSource } from "./chain.js";
 import { describeConfig, loadConfig } from "./config.js";
 import { createPostgresPool, PostgresStore } from "./db.js";
@@ -48,6 +49,46 @@ async function main(): Promise<void> {
   const chain = createViemChainSource(config);
   const store = new PostgresStore(pool);
   const service = new SyncService({ chain, store, config });
+  const abiSync = new ContractAbiSync({
+    deploymentsPath: config.contractDeploymentsPath,
+    artifactPath: config.contractArtifactPath,
+    chainId: config.chainId,
+    store,
+  });
+  let lastAbiNoticeKey = "";
+  let lastAbiErrorKey = "";
+
+  const syncContractAbis = async (): Promise<void> => {
+    try {
+      const result = await abiSync.syncOnce();
+      if (result.status === "updated") {
+        lastAbiErrorKey = "";
+        lastAbiNoticeKey = "updated";
+        log("info", "ABI de contrat importée", {
+          address: result.record.address,
+          name: result.record.name,
+          fromBlock: result.record.fromBlock === null ? null : result.record.fromBlock.toString(),
+        });
+      } else if (result.status === "waiting") {
+        lastAbiErrorKey = "";
+        const key = JSON.stringify(result.missing);
+        if (key !== lastAbiNoticeKey) {
+          lastAbiNoticeKey = key;
+          log("info", "ABI de contrat en attente du déploiement", { missing: result.missing });
+        }
+      } else {
+        lastAbiErrorKey = "";
+        lastAbiNoticeKey = "unchanged";
+      }
+    } catch (error) {
+      const described = describeError(error);
+      const key = JSON.stringify(described);
+      if (key !== lastAbiErrorKey) {
+        lastAbiErrorKey = key;
+        log("error", "import de l'ABI de contrat impossible", { error: described });
+      }
+    }
+  };
 
   let stopping = false;
   let sleepTimer: NodeJS.Timeout | null = null;
@@ -101,6 +142,8 @@ async function main(): Promise<void> {
     });
 
     while (!stopping) {
+      await syncContractAbis();
+      if (stopping) break;
       let delayMs = config.pollIntervalMs;
       try {
         const result = await service.syncOnce();

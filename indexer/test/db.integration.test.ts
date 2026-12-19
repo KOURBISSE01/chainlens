@@ -81,11 +81,13 @@ describe.runIf(RUN)("PostgresStore (intégration PostgreSQL)", () => {
     store = new PostgresStore(pool);
     await pool.query("DELETE FROM blocks");
     await pool.query("DELETE FROM chain_state");
+    await pool.query("DELETE FROM contract_abis");
   });
 
   afterAll(async () => {
     await pool.query("DELETE FROM blocks");
     await pool.query("DELETE FROM chain_state");
+    await pool.query("DELETE FROM contract_abis");
     await pool.end();
   });
 
@@ -202,6 +204,43 @@ describe.runIf(RUN)("PostgresStore (intégration PostgreSQL)", () => {
       }),
     ).rejects.toBeInstanceOf(BlockConflictError);
     expect((await store.getBlockHeader(5n))?.hash).toBe(BLOCK_HASH);
+  });
+
+  it("importe et met à jour une ABI de contrat sans effacer to_block", async () => {
+    await store.upsertContractAbi({
+      address: TO,
+      name: "ExplorerDemo",
+      abi: [{ type: "event", name: "NoteAdded" }],
+      fromBlock: 4n,
+    });
+    const selectAbi = () =>
+      pool.query(
+        `SELECT address, name, abi, from_block::text, to_block::text
+           FROM contract_abis WHERE address = $1`,
+        [TO],
+      );
+    expect((await selectAbi()).rows[0]).toEqual({
+      address: TO,
+      name: "ExplorerDemo",
+      abi: [{ type: "event", name: "NoteAdded" }],
+      from_block: "4",
+      to_block: null,
+    });
+
+    await pool.query("UPDATE contract_abis SET to_block = 50 WHERE address = $1", [TO]);
+    await store.upsertContractAbi({
+      address: TO,
+      name: "ExplorerDemo",
+      abi: [{ type: "event", name: "ItemCreated" }],
+      fromBlock: 7n,
+    });
+    expect((await selectAbi()).rows[0]).toEqual({
+      address: TO,
+      name: "ExplorerDemo",
+      abi: [{ type: "event", name: "ItemCreated" }],
+      from_block: "7",
+      to_block: "50",
+    });
   });
 
   it("met à jour la tête et effectue rollback et reset de couverture", async () => {
