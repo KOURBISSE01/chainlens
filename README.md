@@ -21,7 +21,7 @@ L'objectif est d'indexer les blocs, transactions et événements de contrats dan
 | Réseau de test | Anvil / Foundry (chainId `31337`) |
 | Contrat | Solidity `0.8.24` (`ExplorerDemo`) |
 | Accès chaîne | `viem` (TypeScript) |
-| Indexeur | Node.js 20 + TypeScript |
+| Indexeur | Node.js 22 + TypeScript |
 | Base de données | PostgreSQL 16 |
 | API | Fastify + `@fastify/websocket` |
 | Frontend | React 18 + Vite + TanStack Query + Tailwind |
@@ -54,7 +54,7 @@ shared/      types et utilitaires partagés
 
 ## Démarrage rapide
 
-Prérequis : Docker et Node.js 20+.
+Prérequis : Docker et Node.js 22+.
 
 ```bash
 npm ci

@@ -64,7 +64,7 @@ flowchart TD
 | Réseau de test | Anvil (Foundry) ou Hardhat node | Démarrage instantané, RPC standard, chainId 31337 |
 | Contrat + déploiement | Solidity 0.8.24 + Hardhat/Foundry | Génère des événements à indexer |
 | Accès chaîne | `viem` (TypeScript) | API typée, `getBlock`, `eth_getBlockReceipts`, retries maîtrisés |
-| Indexeur | Node.js 20 + TypeScript | Même langage que le front, écosystème EVM |
+| Indexeur | Node.js 22 + TypeScript | Même langage que le front, écosystème EVM |
 | Base de données | PostgreSQL 16 | Requêtes relationnelles, contraintes `CHECK`, `JSONB` pour les ABI |
 | Cache (option) | Redis 7 | Cache des stats / throttling |
 | API | Fastify (ou NestJS) | Rapide, plugins WS, validation JSON Schema |
