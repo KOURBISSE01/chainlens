@@ -320,7 +320,7 @@ useEffect(() => {
 ## 12. Arborescence du monorepo
 
 ```
-projet33-blockchain-explorer/
+chainlens/
 ├── contracts/                 # Hardhat/Foundry
 │   ├── src/ExplorerDemo.sol
 │   ├── script/deploy.ts
