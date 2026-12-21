@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useState } from "react";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { RawLog } from "@p33/shared";
 import { api, type EventFilters } from "../lib/api";
+import { buildAbiIndex, decodeLog, formatDecodedArgs } from "../lib/abi";
 import { shortHex } from "../lib/format";
 import { Card, Empty, ErrorState, LoadMoreButton, Loading } from "./ui";
 import { Link } from "react-router-dom";
@@ -41,6 +42,8 @@ export function EventTable({
     queryFn: ({ pageParam }) => api.events({ ...filters, cursor: pageParam }),
     getNextPageParam: (last) => last.nextCursor,
   });
+  const contracts = useQuery({ queryKey: ["contracts"], queryFn: api.contracts });
+  const abiIndex = useMemo(() => buildAbiIndex(contracts.data ?? []), [contracts.data]);
 
   const logs: RawLog[] = query.data?.pages.flatMap((page) => page.items) ?? [];
 
@@ -109,11 +112,14 @@ export function EventTable({
                 <th className="py-2 pr-4 font-medium">Log</th>
                 <th className="py-2 pr-4 font-medium">Transaction</th>
                 <th className="py-2 pr-4 font-medium">Contrat</th>
+                <th className="py-2 pr-4 font-medium">Événement</th>
                 <th className="py-2 font-medium">Topics</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {logs.map((log) => (
+              {logs.map((log) => {
+                const decoded = decodeLog(log, abiIndex);
+                return (
                 <tr
                   key={`${log.blockHash}:${log.logIndex}`}
                   className="transition-colors duration-150 hover:bg-surface-muted"
@@ -136,12 +142,25 @@ export function EventTable({
                       {shortHex(log.address, 8, 6)}
                     </Link>
                   </td>
+                  <td className="py-2.5 pr-4 text-xs" data-testid="event-decoded">
+                    {decoded !== null ? (
+                      <span title={formatDecodedArgs(decoded)}>
+                        <span className="font-medium text-fg">{decoded.name}</span>
+                        {decoded.args !== undefined ? (
+                          <span className="text-fg-muted">({formatDecodedArgs(decoded)})</span>
+                        ) : null}
+                      </span>
+                    ) : (
+                      <span className="text-fg-subtle">non décodé</span>
+                    )}
+                  </td>
                   <td className="mono py-2.5 text-xs text-fg-muted">
                     <span title={log.topics[0] ?? ""}>{log.topics[0] !== undefined ? shortHex(log.topics[0], 10, 6) : ""}</span>
                     {log.topics.length > 1 ? <span className="text-fg-subtle"> (+{log.topics.length - 1})</span> : null}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

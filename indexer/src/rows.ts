@@ -16,6 +16,7 @@ import type {
 } from "./types.js";
 
 const MAX_BIGINT = 9223372036854775807n;
+const MAX_UINT256 = (1n << 256n) - 1n;
 const MAX_DATE_SECONDS = 253402300799n;
 const MAX_INT4 = 2147483647;
 
@@ -49,7 +50,7 @@ function bytes(value: string, field: string): Hex {
 }
 
 function quantity(value: bigint, field: string): Decimal {
-  if (value < 0n || value > MAX_BIGINT) fail(`${field} est hors bornes bigint`);
+  if (value < 0n || value > MAX_UINT256) fail(`${field} est hors bornes uint256`);
   return value.toString() as Decimal;
 }
 

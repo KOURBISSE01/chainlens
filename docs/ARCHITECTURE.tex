@@ -291,7 +291,8 @@ L'API interroge \texttt{chain\_state} à intervalle court (\texttt{WS\_POLL\_MS}
 \end{center}
 
 \subsection*{Composants clés}
-\texttt{SearchBar}, \texttt{StatCard}, \texttt{BlockTable}, \texttt{TxTable}, \texttt{StatusBadge}, \texttt{EventTable}, \texttt{LiveIndicator}, \texttt{Card}, \texttt{Loading}, \texttt{ErrorState}.
+\texttt{SearchBar}, \texttt{StatCard}, \texttt{BlockTable}, \texttt{TxTable}, \texttt{StatusBadge}, \texttt{EventTable}, \texttt{LiveIndicator}, \texttt{Card}, \texttt{Loading}, \texttt{ErrorState}.\
+\texttt{EventTable} charge \texttt{/api/contracts} et décode chaque log avec l'ABI du contrat émetteur via \texttt{viem.decodeEventLog} (\texttt{web/src/lib/abi.ts}) ; un log sans ABI connue s'affiche « non décodé ».
 
 \subsection*{Mise à jour temps réel}
 \texttt{web/src/lib/ws.tsx} ouvre \texttt{VITE\_WS\_URL} (dérivée de \texttt{VITE\_API\_URL} par défaut), expose l'état \texttt{connecting | live | offline} et invalide les requêtes TanStack Query concernées à chaque \texttt{newBlock}, \texttt{newTx}, \texttt{newEvent} ou \texttt{reorg}. Reconnexion exponentielle en cas de coupure. Le client API typé (\texttt{web/src/lib/api.ts}) porte les codes d'erreur stables.
@@ -350,7 +351,7 @@ chainlens/
 \begin{itemize}
 \item \textbf{Unitaires} (\texttt{shared}, 9 tests) : classification de recherche, formats hex, entiers $> 2^{53}$.
 \item \textbf{Contrat} (\texttt{contracts}, 5 tests) : événements, erreurs personnalisées, transfert, revert.
-\item \textbf{API} (\texttt{api}, 21 tests sur PostgreSQL + fixtures) : status, blocs, transactions (frais, statut, confirmations), adresses, événements (filtre, pagination), contrats, recherche, erreurs, curseurs périmés, WebSocket.
+\item \textbf{API} (\texttt{api}, 22 tests sur PostgreSQL + fixtures) : status, blocs, transactions (frais, statut, confirmations), adresses, événements (filtre, pagination), contrats, recherche, erreurs, curseurs périmés, WebSocket.
 \item \textbf{E2E} (\texttt{e2e}, 17 tests Playwright) : tableau de bord, recherche des 3 types, transaction révertée, filtre d'événements par contrat et plage, live sans rechargement, pagination, 404.
 \end{itemize}
 \begin{center}\small

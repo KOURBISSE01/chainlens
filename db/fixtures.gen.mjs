@@ -6,6 +6,10 @@
 //   node db/fixtures.gen.mjs > db/fixtures.sql
 //
 // Déterminisme : PRNG mulberry32 à graine fixe, aucun appel réseau.
+// Les topics et données sont encodés avec `viem` depuis l'ABI réelle
+// d'ExplorerDemo pour que le frontend puisse les décoder.
+
+import { encodeAbiParameters, encodeEventTopics } from "viem";
 
 const SEED = 0x33;
 const CHAIN_ID = 31337;
@@ -42,12 +46,33 @@ const CONTRACTS = [CONTRACT_ITEMS, CONTRACT_NOTES];
 
 const BASE_TIME = Math.floor(Date.UTC(2026, 0, 15, 9, 0, 0) / 1000);
 
-// Topics : keccak256 des signatures réelles (calculés une fois, valeurs figées).
-const TOPIC = {
-  ItemCreated: "0x5c9d5f4e7c1f3a0e6b8f2d4c9a7e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e",
-  ItemSold: "0x8f2b1d4a6c8e0f2a4c6e8f0a2c4e6f8a0c2e4f6a8c0e2f4a6c8e0f2a4c6e8f0a",
-  Note: "0x3d1f5a7c9e1b3d5f7a9c1e3b5d7f9a1c3e5b7d9f1a3c5e7b9d1f3a5c7e9b1d3f",
+// ABI réelle d'ExplorerDemo (événements) et ABI minimale du contrat Notes.
+const EVENT_ITEM_CREATED = {
+  type: "event",
+  name: "ItemCreated",
+  inputs: [
+    { name: "id", type: "uint256", indexed: true },
+    { name: "owner", type: "address", indexed: true },
+    { name: "name", type: "string", indexed: false },
+    { name: "price", type: "uint256", indexed: false },
+  ],
 };
+const EVENT_ITEM_SOLD = {
+  type: "event",
+  name: "ItemSold",
+  inputs: [
+    { name: "id", type: "uint256", indexed: true },
+    { name: "buyer", type: "address", indexed: true },
+    { name: "price", type: "uint256", indexed: false },
+  ],
+};
+const EVENT_NOTE = {
+  type: "event",
+  name: "Note",
+  inputs: [{ name: "message", type: "string", indexed: false }],
+};
+const ITEMS_ABI = [EVENT_ITEM_CREATED, EVENT_ITEM_SOLD, EVENT_NOTE];
+const NOTES_ABI = [EVENT_NOTE];
 
 const blocks = [];
 const txs = [];
@@ -102,14 +127,25 @@ for (let n = 0; n < BLOCKS; n++) {
     let topics;
     let data;
     if (kind === "ItemCreated") {
-      topics = [TOPIC.ItemCreated, "0x" + id.toString(16).padStart(64, "0"), "0x" + from.slice(2).padStart(64, "0")];
-      data = "0x" + "00".repeat(32) + "00".repeat(32); // (string, uint256) simplifié
+      topics = encodeEventTopics({
+        abi: [EVENT_ITEM_CREATED],
+        eventName: "ItemCreated",
+        args: [id, from],
+      });
+      data = encodeAbiParameters(
+        [{ type: "string" }, { type: "uint256" }],
+        [`article-${id}`, gasPrice],
+      );
     } else if (kind === "ItemSold") {
-      topics = [TOPIC.ItemSold, "0x" + id.toString(16).padStart(64, "0")];
-      data = "0x" + gasPrice.toString(16).padStart(64, "0");
+      topics = encodeEventTopics({
+        abi: [EVENT_ITEM_SOLD],
+        eventName: "ItemSold",
+        args: [id, from],
+      });
+      data = encodeAbiParameters([{ type: "uint256" }], [gasPrice]);
     } else {
-      topics = [TOPIC.Note];
-      data = "0x" + "00".repeat(32) + "00".repeat(32);
+      topics = encodeEventTopics({ abi: [EVENT_NOTE], eventName: "Note" });
+      data = encodeAbiParameters([{ type: "string" }], [`note-${id}`]);
     }
     logs.push({
       blockNumber: n,
@@ -173,8 +209,8 @@ out.push(
 out.push("");
 
 out.push(`INSERT INTO contract_abis (address, name, abi, from_block) VALUES
-  (${q(CONTRACT_ITEMS)}, 'ExplorerDemo', '[]'::jsonb, 1),
-  (${q(CONTRACT_NOTES)}, 'Notes', '[]'::jsonb, 2);`);
+  (${q(CONTRACT_ITEMS)}, 'ExplorerDemo', ${q(JSON.stringify(ITEMS_ABI))}::jsonb, 1),
+  (${q(CONTRACT_NOTES)}, 'Notes', ${q(JSON.stringify(NOTES_ABI))}::jsonb, 2);`);
 out.push("");
 
 if (txs.length) {

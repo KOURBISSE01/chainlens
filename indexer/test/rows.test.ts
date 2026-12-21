@@ -301,6 +301,21 @@ describe("normalizeBlock", () => {
     ).toThrow(/log.transactionHash/);
   });
 
+  it("accepte les quantités uint256 au-delà de 2^63 et refuse au-delà de uint256", () => {
+    const tenEth = 10n * 10n ** 18n;
+    const maxUint256 = (1n << 256n) - 1n;
+    const normalized = normalizeBlock(
+      makeBlock({ transactions: [makeTx({ value: tenEth, gas: maxUint256 })] }),
+      [makeReceipt()],
+    );
+    expect(normalized.transactions[0]?.valueWei).toBe(tenEth.toString());
+    expect(normalized.transactions[0]?.gasLimit).toBe(maxUint256.toString());
+
+    expect(() =>
+      normalizeBlock(makeBlock({ transactions: [makeTx({ value: 1n << 256n })] }), [makeReceipt()]),
+    ).toThrow(/uint256/);
+  });
+
   it("refuse les topics non conformes", () => {
     const badLog = {
       address: TO,

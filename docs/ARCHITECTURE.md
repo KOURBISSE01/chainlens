@@ -299,6 +299,10 @@ n'a donc rien à pousser : il lui suffit d'écrire en base.
 **Composants clés :** `SearchBar`, `StatCard`, `BlockTable`, `TxTable`,
 `StatusBadge`, `EventTable`, `LiveIndicator`, `Card`, `Loading`, `ErrorState`.
 
+**Décodage ABI :** `EventTable` charge `/api/contracts`, indexe les ABI par adresse
+(`web/src/lib/abi.ts`) et décode chaque log via `viem.decodeEventLog` ; un log
+dont le contrat n'a pas d'ABI ou dont la signature est inconnue s'affiche « non décodé ».
+
 **Mise à jour temps réel :** `web/src/lib/ws.tsx` ouvre `VITE_WS_URL` (dérivée de
 `VITE_API_URL` par défaut), expose l'état `connecting | live | offline` et
 invalide les requêtes TanStack Query concernées à chaque `newBlock`, `newTx`,
@@ -342,7 +346,7 @@ chainlens/
 ├── web/                       # React 18 + Vite + TanStack Query + Tailwind
 │   ├── src/pages/{Dashboard,Blocks,Block,Transactions,Transaction,Address,Events,Contracts,Contract,Search,NotFound}.tsx
 │   ├── src/components/{ui,tables,EventTable}.tsx
-│   └── src/lib/{api,ws,format}.ts
+│   └── src/lib/{api,ws,format,abi}.ts
 ├── e2e/                       # Playwright
 │   ├── tests/explorer.spec.ts
 │   ├── playwright.config.ts
@@ -376,7 +380,8 @@ L'API et le frontend se lancent via les workspaces npm (`npm run api:dev`,
 - **Unitaires** (`shared/test/search.test.ts`, 9 tests) : classification de recherche, formats hex, entiers > 2^53.
 - **Contrat** (`contracts/test/ExplorerDemo.ts`) : événements, erreurs personnalisées, transfert, revert.
 - **Unitaires et intégration indexeur** : configuration, normalisation, retries RPC, synchronisation, reorg, finalité, verrou, handoff ABI ; intégrations conditionnelles (PostgreSQL + Anvil).
-- **API** (`api/test/api.test.ts`, 21 tests, sur PostgreSQL + fixtures) : status, blocs, transactions (frais, statut, confirmations), adresses, événements (filtre, pagination), contrats, recherche, erreurs, curseurs périmés, WebSocket (`hello`, `newBlock`, `newTx`, `newEvent`, `reorg`).
+- **API** (`api/test/api.test.ts`, 22 tests, sur PostgreSQL + fixtures) : status, blocs, transactions (frais, statut, confirmations), adresses, événements (filtre, pagination), contrats, recherche, erreurs, curseurs périmés, WebSocket (`hello`, `newBlock`, `newTx`, `newEvent`, `reorg`).
+- **Web** (`web/src/lib/abi.test.ts`, 2 tests) : décodage des logs avec l'ABI du contrat émetteur et cas d'échec (contrat sans ABI, topic inconnu, données invalides).
 - **E2E** (`e2e/tests/explorer.spec.ts`, 17 tests) : tableau de bord, recherche des 3 types, transaction révertée (statut, frais, confirmations), filtre d'événements par contrat et plage, live sans rechargement, pagination, 404.
 
 | Exig. | Critère d'acceptation |

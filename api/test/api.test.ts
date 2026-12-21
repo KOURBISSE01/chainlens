@@ -314,6 +314,14 @@ describe("recherche", () => {
     expect((await get<ErrorBody>("/api/search?q=007")).body.code).toBe("INVALID_INPUT");
     expect((await get<ErrorBody>("/api/search")).body.code).toBe("INVALID_INPUT");
   });
+
+  it("rejette un numéro de bloc au-delà des entiers sûrs sans 500 ni arrondi", async () => {
+    for (const q of ["9007199254740993", "999999999999999999999999999999"]) {
+      const response = await get<ErrorBody>(`/api/search?q=${q}`);
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe("INVALID_NUMBER");
+    }
+  });
 });
 
 describe("erreurs et pagination", () => {
