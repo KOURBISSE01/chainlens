@@ -92,12 +92,12 @@ npm run typecheck
 npm run test -w @p33/shared
 npm run test -w @p33/indexer
 npm run test -w @p33/contracts
-DATABASE_URL=postgres://explorer:explorer@localhost:5432/explorer npm run test -w @p33/api
+npm run test -w @p33/api
 npm run build -w @p33/web
-DATABASE_URL=postgres://explorer:explorer@localhost:5432/explorer npm run test -w @p33/e2e
+npm run test -w @p33/e2e
 ```
 
-Les tests API et E2E supposent une base migrée et alimentée par les fixtures
-(`npm run db:migrate && npm run db:fixtures`). Le script `e2e/start-servers.mjs`
-applique les migrations, recharge les fixtures et démarre l'API et le frontend
-automatiquement.
+Les tests API et E2E n'utilisent jamais la base de développement : ils créent et
+réinitialisent `explorer_test` (migrations et fixtures) sur le PostgreSQL local.
+Pour viser une autre base, définir `TEST_DATABASE_URL` ; son nom doit finir par
+`_test`. Le script `e2e/start-servers.mjs` démarre aussi l'API et le frontend.

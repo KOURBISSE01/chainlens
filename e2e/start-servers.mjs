@@ -1,6 +1,6 @@
 /**
  * Prépare un environnement E2E reproductible :
- *   1. applique les migrations et charge les fixtures dans DATABASE_URL ;
+ *   1. recrée la base de test (TEST_DATABASE_URL) avec migrations et fixtures ;
  *   2. démarre l'API (port 4000) et le frontend (build + preview sur 4173).
  *
  * Le serveur de chaîne n'est pas requis : les fixtures couvrent F1-F4 et le test
@@ -10,11 +10,10 @@ import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { prepareTestDatabase } from "../db/test-database.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const databaseUrl =
-  process.env.DATABASE_URL ?? "postgres://explorer:explorer@127.0.0.1:5432/explorer";
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { stdio: "inherit", cwd: root, ...options });
@@ -23,10 +22,7 @@ function run(command, args, options = {}) {
   }
 }
 
-run("bash", ["db/migrate.sh"], { env: { ...process.env, DATABASE_URL: databaseUrl } });
-run("psql", [databaseUrl, "-v", "ON_ERROR_STOP=1", "-X", "-q", "-f", "db/fixtures.sql"], {
-  env: { ...process.env, DATABASE_URL: databaseUrl },
-});
+const databaseUrl = await prepareTestDatabase();
 
 const env = {
   ...process.env,

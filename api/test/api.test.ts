@@ -16,12 +16,10 @@ import type {
   TxSummary,
   WsMessage,
 } from "@p33/shared";
+import { prepareTestDatabase, testDatabaseUrl } from "../../db/test-database.mjs";
 import { loadConfig } from "../src/config.js";
 import { buildApp } from "../src/server.js";
 import type { Rpc } from "../src/rpc.js";
-
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgres://explorer:explorer@127.0.0.1:5432/explorer";
 
 const ALICE = "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const BOB = "0xb0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0";
@@ -47,14 +45,14 @@ const rpc: Rpc = {
 };
 
 beforeAll(async () => {
-  pool = new Pool({ connectionString: DATABASE_URL, max: 4 });
+  const databaseUrl = await prepareTestDatabase();
+  pool = new Pool({ connectionString: databaseUrl, max: 4 });
   const config = loadConfig({
-    DATABASE_URL,
+    DATABASE_URL: databaseUrl,
     PAGE_SIZE_DEFAULT: "25",
     PAGE_SIZE_MAX: "100",
     SEARCH_RATE_LIMIT_PER_MIN: "1000",
     WS_POLL_MS: "150",
-    CORS_ORIGIN: "http://localhost:5173",
   });
   const built = buildApp({ db: pool, rpc, config });
   app = built.app;
@@ -92,6 +90,21 @@ function nextWs(socket: WebSocket, predicate: (m: WsMessage) => boolean, timeout
   socket.on("message", onMessage);
   return promise;
 }
+
+describe("configuration", () => {
+  it("autorise localhost et 127.0.0.1 par défaut, mais pas les autres origines", async () => {
+    for (const origin of ["http://localhost:5173", "http://127.0.0.1:5173"]) {
+      const response = await fetch(`${baseUrl}/api/status`, { headers: { origin } });
+      expect(response.headers.get("access-control-allow-origin")).toBe(origin);
+    }
+    const other = await fetch(`${baseUrl}/api/status`, { headers: { origin: "http://evil.test" } });
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("refuse une base de test non suffixée par _test", () => {
+    expect(() => testDatabaseUrl({ TEST_DATABASE_URL: "postgres://u:p@localhost/explorer" })).toThrow(/_test/);
+  });
+});
 
 describe("status", () => {
   it("renvoie la couverture, la tête observée et le retard", async () => {
@@ -131,20 +144,36 @@ describe("blocs", () => {
     expect(second.body.items.map((b) => b.number)).toEqual([34, 33, 32, 31, 30]);
   });
 
-  it("refuse un curseur émis avant un nouveau tip", async () => {
-    const first = await get<Page<BlockSummary>>("/api/blocks?limit=5");
-    await pool.query(
-      "UPDATE chain_state SET last_indexed_hash = $1 WHERE id = 1",
-      ["0x" + "ab".repeat(32)],
-    );
+  it("garde un curseur valide quand la chaîne avance, le refuse après un reorg", async () => {
+    const newHash = "0x" + "ab".repeat(32);
+    const next = (cursor: string | null) =>
+      `/api/blocks?limit=5&cursor=${encodeURIComponent(cursor ?? "")}`;
+    const before = await get<Page<BlockSummary>>("/api/blocks?limit=5");
     try {
-      const stale = await get<ErrorBody>(
-        `/api/blocks?limit=5&cursor=${encodeURIComponent(first.body.nextCursor ?? "")}`,
+      await pool.query(
+        `INSERT INTO blocks (number, hash, parent_hash, timestamp, gas_limit, gas_used, transaction_count)
+         VALUES (40, $1, $2, now(), 30000000, 0, 0)`,
+        [newHash, TIP_39],
       );
+      await pool.query(
+        "UPDATE chain_state SET last_indexed_number = 40, last_indexed_hash = $1 WHERE id = 1",
+        [newHash],
+      );
+      const advanced = await get<Page<BlockSummary>>(next(before.body.nextCursor));
+      expect(advanced.status).toBe(200);
+      expect(advanced.body.items.map((b) => b.number)).toEqual([34, 33, 32, 31, 30]);
+
+      const orphaned = await get<Page<BlockSummary>>("/api/blocks?limit=5");
+      await pool.query("DELETE FROM blocks WHERE number = 40");
+      const stale = await get<ErrorBody>(next(orphaned.body.nextCursor));
       expect(stale.status).toBe(409);
       expect(stale.body.code).toBe("REFRESH_REQUIRED");
     } finally {
-      await pool.query("UPDATE chain_state SET last_indexed_hash = $1 WHERE id = 1", [TIP_39]);
+      await pool.query("DELETE FROM blocks WHERE number = 40");
+      await pool.query(
+        "UPDATE chain_state SET last_indexed_number = 39, last_indexed_hash = $1 WHERE id = 1",
+        [TIP_39],
+      );
     }
   });
 

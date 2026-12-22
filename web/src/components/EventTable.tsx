@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { RawLog } from "@p33/shared";
 import { api, type EventFilters } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { buildAbiIndex, decodeLog, formatDecodedArgs } from "../lib/abi";
 import { shortHex } from "../lib/format";
 import { Card, Empty, ErrorState, LoadMoreButton, Loading } from "./ui";
@@ -167,7 +168,7 @@ export function EventTable({
       ) : null}
 
       {query.hasNextPage ? (
-        <LoadMoreButton onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} />
+        <LoadMoreButton onClick={() => void loadMore(query)} loading={query.isFetchingNextPage} />
       ) : null}
       {query.data?.pages[0]?.chainAnchor != null ? (
         <div className="mt-3 text-right text-xs text-fg-subtle">

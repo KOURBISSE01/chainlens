@@ -269,7 +269,7 @@ Invariants et index :
 ### Contrat et erreurs
 
 - Types et routes : `shared/src/api.ts` (`BlockSummary`, `TxDetail`, `RawLog`, `LogPage`, `ContractInfo`, `WsMessage`, `Routes`).
-- Pagination : `Page<T> { items, nextCursor, chainAnchor }`. Le curseur encode le tip (`chainAnchor`) ; si la chaîne a avancé entre deux pages, l'API renvoie `409 REFRESH_REQUIRED` pour éviter les doublons/trous.
+- Pagination : `Page<T> { items, nextCursor, chainAnchor }`. Le curseur encode le tip (`chainAnchor`) ; il reste valide quand la chaîne avance, et l'API renvoie `409 REFRESH_REQUIRED` si un reorg a supprimé ce tip.
 - Erreurs stables : `ErrorBody { code, message, detail? }` ; `HTTP_STATUS_BY_ERROR` mappe chaque `ErrorCode` (`INVALID_INPUT`, `INVALID_NUMBER`, `INVALID_HASH`, `INVALID_ADDRESS`, `INVALID_CURSOR`, `INVALID_RANGE`, `NOT_FOUND`, `OUTSIDE_COVERAGE` 416, `REFRESH_REQUIRED` 409, `RATE_LIMITED` 429, `PROVIDER_UNAVAILABLE` 503, `INTERNAL` 500).
 - Rate limiting mémoire sur `/api/search` (`SEARCH_RATE_LIMIT_PER_MIN`).
 - `/api/status` interroge le RPC pour la tête observée et retombe sur `chain_state.observed_head` si le RPC est indisponible.

@@ -261,7 +261,7 @@ logs par contrat et plage de blocs.
 \subsection*{Contrat et erreurs}
 \begin{itemize}
 \item Types et routes dans \texttt{shared/src/api.ts} (\texttt{BlockSummary}, \texttt{TxDetail}, \texttt{RawLog}, \texttt{LogPage}, \texttt{ContractInfo}, \texttt{WsMessage}, \texttt{Routes}).
-\item Pagination : \texttt{Page<T> \{ items, nextCursor, chainAnchor \}}. Le curseur encode le tip ; si la chaîne a avancé entre deux pages, l'API renvoie \texttt{409 REFRESH\_REQUIRED}.
+\item Pagination : \texttt{Page<T> \{ items, nextCursor, chainAnchor \}}. Le curseur encode le tip ; il reste valide quand la chaîne avance, et l'API renvoie \texttt{409 REFRESH\_REQUIRED} si un reorg a supprimé ce tip.
 \item Erreurs stables : \texttt{ErrorBody \{ code, message, detail? \}} avec \texttt{HTTP\_STATUS\_BY\_ERROR} (\texttt{INVALID\_INPUT}, \texttt{INVALID\_NUMBER}, \texttt{INVALID\_HASH}, \texttt{INVALID\_ADDRESS}, \texttt{INVALID\_CURSOR}, \texttt{INVALID\_RANGE}, \texttt{NOT\_FOUND}, \texttt{OUTSIDE\_COVERAGE} 416, \texttt{REFRESH\_REQUIRED} 409, \texttt{RATE\_LIMITED} 429, \texttt{PROVIDER\_UNAVAILABLE} 503, \texttt{INTERNAL} 500).
 \item Rate limiting mémoire sur \texttt{/api/search} (\texttt{SEARCH\_RATE\_LIMIT\_PER\_MIN}).
 \item \texttt{/api/status} interroge le RPC pour la tête observée et retombe sur \texttt{chain\_state.observed\_head} si le RPC est indisponible.

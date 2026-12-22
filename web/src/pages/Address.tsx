@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { checksum, formatEth, shortHex } from "../lib/format";
 import { TxTable } from "../components/tables";
 import { Card, ErrorState, LoadMoreButton, Loading } from "../components/ui";
@@ -67,7 +68,7 @@ export function AddressPage(): JSX.Element {
         {txs.isError ? <ErrorState error={txs.error} /> : null}
         {!txs.isLoading && !txs.isError ? <TxTable transactions={transactions} /> : null}
         {txs.hasNextPage ? (
-          <LoadMoreButton onClick={() => void txs.fetchNextPage()} loading={txs.isFetchingNextPage} />
+          <LoadMoreButton onClick={() => void loadMore(txs)} loading={txs.isFetchingNextPage} />
         ) : null}
       </Card>
       {transactions[0] !== undefined ? (

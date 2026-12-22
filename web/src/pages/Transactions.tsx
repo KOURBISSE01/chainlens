@@ -1,5 +1,6 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { api } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { TxTable } from "../components/tables";
 import { Card, ErrorState, LoadMoreButton, Loading } from "../components/ui";
 
@@ -20,7 +21,7 @@ export function TransactionsPage(): JSX.Element {
         {query.isError ? <ErrorState error={query.error} /> : null}
         {!query.isLoading && !query.isError ? <TxTable transactions={transactions} /> : null}
         {query.hasNextPage ? (
-          <LoadMoreButton onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage} />
+          <LoadMoreButton onClick={() => void loadMore(query)} loading={query.isFetchingNextPage} />
         ) : null}
       </Card>
     </div>

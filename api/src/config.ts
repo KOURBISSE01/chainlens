@@ -2,7 +2,7 @@ export interface Config {
   port: number;
   host: string;
   databaseUrl: string;
-  corsOrigin: string;
+  corsOrigins: string[];
   pageSizeDefault: number;
   pageSizeMax: number;
   searchRateLimitPerMin: number;
@@ -22,7 +22,10 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     port: int(env.PORT, 4000),
     host: env.HOST ?? "0.0.0.0",
     databaseUrl: env.DATABASE_URL ?? "postgres://explorer:explorer@localhost:5432/explorer",
-    corsOrigin: env.CORS_ORIGIN ?? "http://localhost:5173",
+    corsOrigins: (env.CORS_ORIGIN?.trim() || "http://localhost:5173,http://127.0.0.1:5173")
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter((origin) => origin !== ""),
     pageSizeDefault,
     pageSizeMax,
     searchRateLimitPerMin: int(env.SEARCH_RATE_LIMIT_PER_MIN, 60),

@@ -1,3 +1,4 @@
+import type { Queryable } from "./db.js";
 import { ApiError } from "./errors.js";
 
 export interface CursorEnvelope {
@@ -26,6 +27,20 @@ export function decodeCursor(raw: string): CursorEnvelope {
     throw new ApiError("INVALID_CURSOR", "curseur invalide");
   }
   return { ...parsed, v: 1, a: parsed.a };
+}
+
+/**
+ * Décode un curseur et vérifie que son tip d'émission est toujours canonique.
+ * De nouveaux blocs ne décalent pas une pagination par clé ; seul un reorg, qui
+ * supprime ce tip de `blocks`, impose de recharger la liste.
+ */
+export async function resolveCursor(db: Queryable, raw: string): Promise<CursorEnvelope> {
+  const cursor = decodeCursor(raw);
+  const found = await db.query("SELECT 1 FROM blocks WHERE hash = $1", [cursor.a]);
+  if (found.rows[0] === undefined) {
+    throw new ApiError("REFRESH_REQUIRED", "la chaîne a été réorganisée, recharger la liste");
+  }
+  return cursor;
 }
 
 export function cursorInt(cursor: CursorEnvelope, key: string): number {

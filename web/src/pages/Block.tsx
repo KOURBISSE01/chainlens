@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { checksum, formatDate, formatGwei, gasPercent, shortHex } from "../lib/format";
 import { TxTable } from "../components/tables";
 import { Card, ErrorState, LoadMoreButton, Loading } from "../components/ui";
@@ -107,7 +108,7 @@ export function BlockPage(): JSX.Element {
         {txs.isError ? <ErrorState error={txs.error} /> : null}
         {!txs.isLoading && !txs.isError ? <TxTable transactions={transactions} showBlock={false} /> : null}
         {txs.hasNextPage ? (
-          <LoadMoreButton onClick={() => void txs.fetchNextPage()} loading={txs.isFetchingNextPage} />
+          <LoadMoreButton onClick={() => void loadMore(txs)} loading={txs.isFetchingNextPage} />
         ) : null}
       </Card>
       <p className="text-xs text-fg-subtle">Bloc résumé : {shortHex(block.data?.hash ?? "", 10, 6)}</p>
