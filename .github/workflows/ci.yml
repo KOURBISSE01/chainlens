@@ -22,6 +22,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run test --workspace @p33/shared
       - run: npm run test --workspace @p33/indexer
+      - run: npm run test --workspace @p33/web
       - run: npm run build --workspace @p33/web
 
   contracts:
