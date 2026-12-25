@@ -1,13 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Link, NavLink } from "react-router-dom";
 import { useLive } from "../lib/ws";
 import { errorMessage } from "../lib/format";
-import { ApiClientError } from "../lib/api";
+import { api, ApiClientError } from "../lib/api";
+import { freshness } from "../lib/freshness";
 
 export function LiveIndicator(): JSX.Element {
   const live = useLive();
-  const label = live.state === "live" ? "Live" : live.state === "connecting" ? "Connexion…" : "Hors ligne";
-  const dot = live.state === "live" ? "bg-success" : live.state === "connecting" ? "bg-warning" : "bg-danger";
+  const status = useQuery({ queryKey: ["status"], queryFn: api.status, refetchInterval: 15_000 });
+  // dataUpdatedAt change à chaque vérification, même quand la réponse est identique.
+  const { tone, label } = freshness(live.state, status.data, status.dataUpdatedAt);
+  const dot = { good: "bg-success", wait: "bg-warning", bad: "bg-danger" }[tone];
   return (
     <span
       data-testid="live-indicator"

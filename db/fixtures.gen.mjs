@@ -147,6 +147,8 @@ for (let n = 0; n < BLOCKS; n++) {
       topics = encodeEventTopics({ abi: [EVENT_NOTE], eventName: "Note" });
       data = encodeAbiParameters([{ type: "string" }], [`note-${id}`]);
     }
+    // Une transaction en échec annule tout, événements compris.
+    if (isRevert) continue;
     logs.push({
       blockNumber: n,
       blockHash,

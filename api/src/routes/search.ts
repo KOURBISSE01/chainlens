@@ -12,10 +12,18 @@ import { parseBlockNumber, singleQuery } from "../validate.js";
  */
 function createRateLimiter(perMinute: number) {
   const hits = new Map<string, number[]>();
+  let lastSweep = Date.now();
   return (key: string): boolean => {
     if (perMinute <= 0) return true;
     const now = Date.now();
     const windowStart = now - 60_000;
+    if (lastSweep < windowStart) {
+      // Oublie les adresses parties, sinon la liste ne ferait que grandir.
+      lastSweep = now;
+      for (const [ip, times] of hits) {
+        if ((times.at(-1) ?? 0) <= windowStart) hits.delete(ip);
+      }
+    }
     const recent = (hits.get(key) ?? []).filter((t) => t > windowStart);
     if (recent.length >= perMinute) {
       hits.set(key, recent);

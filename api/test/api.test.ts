@@ -211,8 +211,8 @@ describe("transactions", () => {
     expect(body.effectiveGasPriceWei).toBe("2410520472");
     expect(body.feeWei).toBe(String(26082n * 2410520472n));
     expect(body.confirmations).toBe(39 - 7 + 1);
-    expect(body.logs).toHaveLength(1);
-    expect(body.logs[0]?.address).toBe(NOTES_CONTRACT);
+    // Une transaction en échec ne laisse aucun événement.
+    expect(body.logs).toEqual([]);
   });
 
   it("renvoie 404 pour un hash inconnu et 400 pour un hash invalide", async () => {

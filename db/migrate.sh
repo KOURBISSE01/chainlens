@@ -9,6 +9,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# La même base que l'API et l'indexeur, sans devoir exporter .env à la main.
+if [ -z "${DATABASE_URL:-}" ] && [ -z "${PGHOST:-}" ] && [ -f .env ]; then
+  DATABASE_URL="$(sed -n 's/^DATABASE_URL=//p' .env | tail -n 1 | tr -d '\r')"
+fi
+
 if command -v psql >/dev/null 2>&1; then
   if [ -n "${DATABASE_URL:-}" ]; then
     PSQL=(psql -v ON_ERROR_STOP=1 -X -q "$DATABASE_URL")
@@ -40,7 +45,7 @@ for file in db/migrations/*.sql; do
   fi
   echo "apply $version"
   { cat "$file"; echo "INSERT INTO schema_migrations(version) VALUES ('$version');"; } \
-    | "${PSQL[@]}" --single-transaction -f /dev/stdin
+    | "${PSQL[@]}" --single-transaction -f -
 done
 
 echo "schéma à jour"

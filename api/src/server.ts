@@ -29,7 +29,7 @@ export interface ApiInstance {
 
 export function buildApp(deps: ApiDeps): ApiInstance {
   const { db, rpc, config } = deps;
-  const app = Fastify({ logger: false, trustProxy: true });
+  const app = Fastify({ logger: false, trustProxy: config.trustProxy });
 
   void app.register(cors, { origin: config.corsOrigins });
   const ws = registerWs(app, { db, config });

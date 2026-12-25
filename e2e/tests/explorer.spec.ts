@@ -78,8 +78,8 @@ test.describe("F3 : transaction, frais, statut, confirmations", () => {
     await expect(page.getByTestId("tx-confirmations")).toHaveText("33");
     // 26082 * 2410520472 wei = 0.000062871194950704 ETH
     await expect(page.getByTestId("tx-fee")).toContainText("0.000062871194950704 ETH");
-    await expect(page.getByTestId("tx-logs").locator("li")).toHaveCount(1);
-    await expect(page.getByTestId("tx-logs")).toContainText("0xc2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2c2");
+    // Une transaction en échec ne laisse aucun événement.
+    await expect(page.getByTestId("tx-logs").locator("li")).toHaveCount(0);
     await expectNoErrors(errors);
   });
 

@@ -54,36 +54,42 @@ docs/        architecture (Markdown / LaTeX / PDF) et plan de travail
 
 ## Démarrage rapide
 
-Prérequis : Docker et Node.js 22+.
+Prérequis : Docker et Node.js 22.9 ou plus.
 
 ```bash
 npm ci
 cp .env.example .env
 docker compose up -d chain postgres
 npm run db:migrate
+```
+
+Ensuite, choisir **une** source de données. Les deux ne se mélangent pas : ce sont deux chaînes différentes.
+
+**A. Données d'exemple**, pour voir le site tout de suite, sans indexeur :
+
+```bash
 npm run db:fixtures
 ```
 
-Pour lancer l'indexeur, exporter les variables de `.env.example` dans le shell
-(le fichier `.env` n'est pas chargé automatiquement par Node.js), puis exécuter
-`npm run indexer:start`.
-
-Puis, dans deux terminaux :
+**B. La vraie chaîne de test** :
 
 ```bash
-# API REST + WebSocket sur http://localhost:4000
-npm run api:dev
-
-# Frontend sur http://localhost:5173
-npm run web:dev
+npm run db:reset                   # seulement si les données d'exemple ont été chargées
+npm run deploy -w @p33/contracts   # déploie le contrat de démonstration
+npm run seed -w @p33/contracts     # crée quelques transactions
+npm run indexer:start              # à laisser tourner
 ```
 
-Pour travailler sur la chaîne réelle plutôt que sur les fixtures :
+`db:reset` **efface tout** le contenu de la base. Sans lui, après les données d'exemple, l'indexeur s'arrête avec « le hash de genèse stocké diffère de la chaîne ».
+
+Puis, dans deux autres terminaux :
 
 ```bash
-npm run deploy -w @p33/contracts   # écrit contracts/deployments/deployments.json et l'ABI dans contract_abis si DATABASE_URL est défini
-npm run seed -w @p33/contracts
+npm run api:dev    # API REST + WebSocket sur http://localhost:4000
+npm run web:dev    # site sur http://localhost:5173
 ```
+
+L'API et l'indexeur lisent `.env`. Pour les scripts du contrat, exporter `DATABASE_URL` afin d'enregistrer aussi l'ABI en base.
 
 ## Tests et vérifications
 

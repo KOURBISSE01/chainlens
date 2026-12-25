@@ -59,8 +59,11 @@ async function main() {
   }
 
   for (let i = 0; i < FAILS; i++) {
+    // fail() est `pure` : l'appeler directement ne ferait que la simuler, donc on l'envoie.
+    // La limite de gas fixe évite l'estimation, qui refuserait l'envoi.
+    const data = demo.interface.encodeFunctionData("fail", [`échec volontaire ${i}`]);
     try {
-      await (await as(bob).fail(`échec volontaire ${i}`)).wait();
+      await (await bob.sendTransaction({ to: address, data, gasLimit: 100_000n })).wait();
     } catch {
       // attendu : le receipt est `reverted`, mais la transaction est bien minée.
       sent += 1;
