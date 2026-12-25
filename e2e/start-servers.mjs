@@ -15,12 +15,9 @@ import { prepareTestDatabase } from "../db/test-database.mjs";
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 
-function run(command, args, options = {}) {
-  const result = spawnSync(command, args, { stdio: "inherit", cwd: root, ...options });
-  if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(" ")} a échoué (code ${String(result.status)})`);
-  }
-}
+// Lancés avec node directement : npm et npx sont des .cmd sous Windows, que spawn ne sait pas exécuter.
+const bin = (path) => join(root, "node_modules", path);
+const vite = (...args) => [bin("vite/bin/vite.js"), ...args, "--config", "web/vite.config.ts", "web"];
 
 const databaseUrl = await prepareTestDatabase();
 
@@ -35,15 +32,13 @@ const env = {
 };
 
 if (!existsSync(join(root, "web", "dist", "index.html")) || process.env.E2E_REBUILD === "1") {
-  run("npm", ["run", "build", "-w", "@p33/web"], { env });
+  const build = spawnSync(process.execPath, vite("build"), { cwd: root, env, stdio: "inherit" });
+  if (build.status !== 0) throw new Error("le site n'a pas pu être construit");
 }
 
-const api = spawn("npx", ["tsx", "api/src/server.ts"], { cwd: root, env, stdio: "inherit" });
-const web = spawn(
-  "npx",
-  ["vite", "preview", "--config", "web/vite.config.ts", "web"],
-  { cwd: root, env, stdio: "inherit" },
-);
+const start = (args) => spawn(process.execPath, args, { cwd: root, env, stdio: "inherit" });
+const api = start([bin("tsx/dist/cli.mjs"), "api/src/server.ts"]);
+const web = start(vite("preview"));
 
 const shutdown = (signal) => {
   api.kill(signal);

@@ -43,15 +43,16 @@ async function main() {
     process.stdout.write(`\r${sent} transactions confirmées`);
   };
 
+  // Les articles d'un passage précédent existent déjà : on part du prochain numéro.
+  const firstId = await demo.nextId();
   for (let i = 0; i < ITEMS; i++) {
     const price = ethers.parseEther("0.01") * BigInt(i + 1);
     await wait(await as(i % 2 === 0 ? alice : bob).createItem(`article-${i}`, price));
   }
 
-  for (let id = 1; id <= ITEMS; id += 2) {
-    const price = ethers.parseEther("0.01") * BigInt(id);
-    const buyer = id % 2 === 1 ? bob : alice;
-    await wait(await as(buyer).buyItem(BigInt(id), { value: price }));
+  for (let i = 0; i < ITEMS; i += 2) {
+    const price = ethers.parseEther("0.01") * BigInt(i + 1);
+    await wait(await as(bob).buyItem(firstId + BigInt(i), { value: price }));
   }
 
   for (let i = 0; i < NOTES; i++) {
