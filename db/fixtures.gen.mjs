@@ -94,7 +94,7 @@ for (let n = 0; n < BLOCKS; n++) {
     });
     gasUsedTotal += gasUsed;
 
-    if (!isEventTx) continue;
+    if (!isEventTx || isRevert) continue;
 
     const emitter = to;
     const kind = emitter === CONTRACT_NOTES ? "Note" : rnd() < 0.5 ? "ItemCreated" : "ItemSold";
@@ -150,6 +150,12 @@ out.push("-- événements sur deux contrats. À charger après les migrations :"
 out.push("--   npm run db:fixtures");
 out.push("");
 out.push("BEGIN;");
+out.push(`LOCK TABLE chain_state IN ACCESS EXCLUSIVE MODE;
+DO $$ BEGIN
+  IF EXISTS (SELECT FROM chain_state WHERE network_name <> 'Anvil 31337 (fixtures)') THEN
+    RAISE EXCEPTION 'Index réel détecté : utiliser une base de test distincte';
+  END IF;
+END $$;`);
 out.push("");
 out.push("TRUNCATE logs, transactions, blocks, contract_abis, chain_state;");
 out.push("");

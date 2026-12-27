@@ -1,4 +1,4 @@
-import type { Contract, ContractTransactionResponse } from "ethers";
+import type { ConstantContractMethod, Contract, ContractTransactionResponse } from "ethers";
 
 /**
  * Surface typée minimale d'ExplorerDemo, en attendant TypeChain.
@@ -9,7 +9,7 @@ export type ExplorerDemo = Contract & {
   createItem(name: string, price: bigint): Promise<ContractTransactionResponse>;
   buyItem(id: bigint, overrides: { value: bigint }): Promise<ContractTransactionResponse>;
   note(message: string): Promise<ContractTransactionResponse>;
-  fail(reason: string): Promise<ContractTransactionResponse>;
+  fail: ConstantContractMethod<[reason: string], never>;
   nextId(): Promise<bigint>;
   ownerOf(id: bigint): Promise<string>;
 };

@@ -2,9 +2,7 @@
 
 > Projet 33 · Explorateur de blockchain EVM (Master DSBD & IA).
 > Référence fonctionnelle : [`ARCHITECTURE.md`](./ARCHITECTURE.md).
-> État de départ : le socle est déjà dans le dépôt (schéma SQL, fixtures, contrat
-> `ExplorerDemo`, types partagés). Les modules `indexer/`, `api/`, `web/` et `e2e/`
-> restent à créer.
+> Planning initial. Pour lancer l’ensemble sur Anvil, suivre le [démarrage rapide](../README.md#démarrage-rapide).
 
 ## 1. Périmètre et objectif
 
@@ -114,6 +112,4 @@ npm run test --workspace @p33/shared
 npm run test --workspace @p33/contracts
 ```
 
-Les commandes `deploy` et `seed` se lancent contre Anvil via le workspace
-`@p33/contracts` ; les commandes propres à `indexer`, `api`, `web` et `e2e`
-seront ajoutées par leurs propriétaires au moment de la création des workspaces.
+Sur une base dédiée sans fixtures, `npm run demo` exécute le déploiement et le seed puis démarre l'indexeur, l'API et le frontend. `npm run test -w @p33/indexer` nécessite Anvil et PostgreSQL.

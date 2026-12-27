@@ -99,6 +99,15 @@ export interface Page<T> {
 
 export interface LogPage extends Page<RawLog> {}
 
+export interface ContractInfo {
+  address: Address;
+  name: string | null;
+  abi: unknown[];
+  fromBlock: number | null;
+  toBlock: number | null;
+  updatedAt: string;
+}
+
 export type SearchKind = "block" | "transaction" | "address";
 
 export interface SearchResponse {
@@ -149,10 +158,20 @@ export interface Routes {
   blocks: "/api/blocks";
   block: (n: number | string) => `/api/blocks/${string}`;
   blockTransactions: (n: number | string) => `/api/blocks/${string}/transactions`;
+  transactions: "/api/transactions";
   transaction: (hash: string) => `/api/transactions/${string}`;
   addressTransactions: (a: string) => `/api/addresses/${string}/transactions`;
   events: "/api/events";
+  contracts: "/api/contracts";
 }
+
+/** Messages poussés par le WebSocket `/ws` de l'API. */
+export type WsMessage =
+  | { type: "hello"; chainAnchor: Hex | null; indexedHead: number | null }
+  | { type: "newBlock"; block: BlockSummary }
+  | { type: "newTx"; transaction: TxSummary }
+  | { type: "newEvent"; log: RawLog }
+  | { type: "reorg"; chainAnchor: Hex | null; indexedHead: number | null };
 
 export const API_PREFIX = "/api";
 export const DEFAULT_PAGE_SIZE = 25;

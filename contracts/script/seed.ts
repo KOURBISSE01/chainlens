@@ -43,15 +43,15 @@ async function main() {
     process.stdout.write(`\r${sent} transactions confirmées`);
   };
 
+  const firstId = await demo.nextId();
   for (let i = 0; i < ITEMS; i++) {
     const price = ethers.parseEther("0.01") * BigInt(i + 1);
     await wait(await as(i % 2 === 0 ? alice : bob).createItem(`article-${i}`, price));
   }
 
-  for (let id = 1; id <= ITEMS; id += 2) {
-    const price = ethers.parseEther("0.01") * BigInt(id);
-    const buyer = id % 2 === 1 ? bob : alice;
-    await wait(await as(buyer).buyItem(BigInt(id), { value: price }));
+  for (let i = 0; i < ITEMS; i += 2) {
+    const price = ethers.parseEther("0.01") * BigInt(i + 1);
+    await wait(await as(bob).buyItem(firstId + BigInt(i), { value: price }));
   }
 
   for (let i = 0; i < NOTES; i++) {
@@ -59,12 +59,18 @@ async function main() {
   }
 
   for (let i = 0; i < FAILS; i++) {
+    // fail est pure : forcer l'envoi et éviter l'estimation qui reverterait avant le minage.
+    const tx = await as(bob).fail.send(`échec volontaire ${i}`, { gasLimit: 100_000n });
     try {
-      await (await as(bob).fail(`échec volontaire ${i}`)).wait();
-    } catch {
-      // attendu : le receipt est `reverted`, mais la transaction est bien minée.
+      await tx.wait();
+    } catch (error) {
+      if (!ethers.isCallException(error) || error.receipt?.status !== 0 || error.receipt.hash !== tx.hash) {
+        throw error;
+      }
       sent += 1;
+      continue;
     }
+    throw new Error(`fail : revert attendu pour la transaction ${tx.hash}`);
   }
 
   // Quelques transferts simples, pour l'historique par adresse.

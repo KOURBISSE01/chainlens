@@ -12,6 +12,8 @@ contracts/deployments/
 
 # Tests
 coverage/
+e2e/test-results/
+e2e/playwright-report/
 
 # Env
 .env
