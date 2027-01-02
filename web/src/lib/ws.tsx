@@ -36,6 +36,11 @@ export function LiveProvider({ children }: { children: ReactNode }): JSX.Element
     let retryTimer: number | undefined;
     let closed = false;
 
+    // Sans cancelRefetch: false, un bloc reçu pendant « Charger plus » annulerait le clic.
+    const refresh = (key: string) => {
+      void queryClient.invalidateQueries({ queryKey: [key] }, { cancelRefetch: false });
+    };
+
     const connect = () => {
       if (closed) return;
       setState("connecting");
@@ -67,21 +72,21 @@ export function LiveProvider({ children }: { children: ReactNode }): JSX.Element
         }
         if (message.type === "newBlock") {
           setIndexedHead((prev) => (prev === null ? message.block.number : Math.max(prev, message.block.number)));
-          void queryClient.invalidateQueries({ queryKey: ["blocks"] });
-          void queryClient.invalidateQueries({ queryKey: ["block"] });
-          void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-          void queryClient.invalidateQueries({ queryKey: ["transaction"] });
-          void queryClient.invalidateQueries({ queryKey: ["status"] });
+          refresh("blocks");
+          refresh("block");
+          refresh("transactions");
+          refresh("transaction");
+          refresh("status");
           return;
         }
         if (message.type === "newTx") {
-          void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-          void queryClient.invalidateQueries({ queryKey: ["block"] });
-          void queryClient.invalidateQueries({ queryKey: ["address"] });
+          refresh("transactions");
+          refresh("block");
+          refresh("address");
           return;
         }
         if (message.type === "newEvent") {
-          void queryClient.invalidateQueries({ queryKey: ["events"] });
+          refresh("events");
         }
       };
 

@@ -1,3 +1,4 @@
+import { pathToFileURL } from "node:url";
 import Fastify, { type FastifyInstance } from "fastify";
 import cors from "@fastify/cors";
 import type { ErrorBody } from "@p33/shared";
@@ -28,9 +29,9 @@ export interface ApiInstance {
 
 export function buildApp(deps: ApiDeps): ApiInstance {
   const { db, rpc, config } = deps;
-  const app = Fastify({ logger: false, trustProxy: true });
+  const app = Fastify({ logger: false, trustProxy: config.trustProxy });
 
-  void app.register(cors, { origin: config.corsOrigin });
+  void app.register(cors, { origin: config.corsOrigins });
   const ws = registerWs(app, { db, config });
 
   app.setErrorHandler((error: unknown, _req, reply) => {
@@ -96,7 +97,7 @@ async function main(): Promise<void> {
   process.stdout.write(`API ChainLens sur http://${config.host}:${config.port}\n`);
 }
 
-if (process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     process.stderr.write(`${String(error)}\n`);
     process.exit(1);

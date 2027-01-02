@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import "./index.css";
 import { Layout } from "./components/ui";
+import { isRefreshRequired } from "./lib/pagination";
 import { LiveProvider } from "./lib/ws";
 import { AddressPage } from "./pages/Address";
 import { BlockPage } from "./pages/Block";
@@ -21,7 +22,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 5_000,
-      retry: 1,
+      retry: (failures, error) => failures < 1 && !isRefreshRequired(error),
       refetchOnWindowFocus: false,
     },
   },

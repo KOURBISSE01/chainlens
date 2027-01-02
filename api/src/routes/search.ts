@@ -4,7 +4,7 @@ import type { SearchResponse } from "@p33/shared";
 import type { Config } from "../config.js";
 import type { Queryable } from "../db.js";
 import { ApiError } from "../errors.js";
-import { singleQuery } from "../validate.js";
+import { parseBlockNumber, singleQuery } from "../validate.js";
 
 /**
  * Fenêtre glissante par IP, en mémoire. Le rate limit ne protège que `/api/search`,
@@ -12,10 +12,18 @@ import { singleQuery } from "../validate.js";
  */
 function createRateLimiter(perMinute: number) {
   const hits = new Map<string, number[]>();
+  let lastSweep = Date.now();
   return (key: string): boolean => {
     if (perMinute <= 0) return true;
     const now = Date.now();
     const windowStart = now - 60_000;
+    if (lastSweep < windowStart) {
+      // Oublie les adresses parties, sinon la liste ne ferait que grandir.
+      lastSweep = now;
+      for (const [ip, times] of hits) {
+        if ((times.at(-1) ?? 0) <= windowStart) hits.delete(ip);
+      }
+    }
     const recent = (hits.get(key) ?? []).filter((t) => t > windowStart);
     if (recent.length >= perMinute) {
       hits.set(key, recent);
@@ -60,7 +68,8 @@ export function registerSearchRoute(
       }
 
       if (value.kind === "block") {
-        const block = await db.query("SELECT 1 FROM blocks WHERE number = $1", [Number(value.target)]);
+        const blockNumber = parseBlockNumber(value.target);
+        const block = await db.query("SELECT 1 FROM blocks WHERE number = $1", [blockNumber]);
         if (block.rows[0] !== undefined) return value;
         const state = await db.query(
           "SELECT coverage_from, last_indexed_number FROM chain_state WHERE id = 1",
@@ -69,8 +78,7 @@ export function registerSearchRoute(
         if (row !== undefined) {
           const from = Number(row.coverage_from);
           const to = row.last_indexed_number === null ? null : Number(row.last_indexed_number);
-          const n = Number(value.target);
-          if (n < from || (to !== null && n > to)) {
+          if (blockNumber < from || (to !== null && blockNumber > to)) {
             throw new ApiError("OUTSIDE_COVERAGE", "bloc hors de la plage indexée", { from, to });
           }
         }

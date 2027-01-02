@@ -54,7 +54,7 @@ docs/        architecture (Markdown / LaTeX / PDF) et plan de travail
 
 ## Démarrage rapide
 
-Prérequis : Node.js 22, Bash et Docker Compose (ou Anvil et PostgreSQL locaux avec `psql`). Utiliser une base vide dédiée à la démo, **sans fixtures**.
+Prérequis : Node.js 22 et Docker Compose (ou Anvil et PostgreSQL locaux), sous Windows, macOS ou Linux. Utiliser une base vide dédiée à la démo, **sans fixtures**.
 
 ```bash
 npm ci
@@ -68,22 +68,21 @@ Pour voir arriver des événements, ouvrir `/events` puis lancer `npm run seed -
 
 ### Configuration et reprise
 
-Les valeurs par défaut correspondent à Compose. Pour les modifier, exporter les variables de `.env.example` dans le shell (`set -a; source .env; set +a` après copie et adaptation). `npm run indexer:once` rattrape la tête puis affiche le nombre de blocs écrits et la durée. Le mode continu interroge Anvil toutes les `POLL_INTERVAL_MS` et reprend au dernier bloc validé après une interruption RPC. Le fournisseur doit prendre en charge `eth_getBlockReceipts`.
+Les valeurs par défaut correspondent à Compose. Pour les modifier, copier `.env.example` en `.env` et l’adapter : les scripts et les services le lisent, sauf `deploy` et `seed` lancés seuls, qui utilisent les variables du shell. Une variable déjà définie dans le shell reste prioritaire. `npm run indexer:once` rattrape la tête puis affiche le nombre de blocs écrits et la durée. Le mode continu interroge Anvil toutes les `POLL_INTERVAL_MS` et reprend au dernier bloc validé après une interruption RPC. Le fournisseur doit prendre en charge `eth_getBlockReceipts`.
 
 `START_BLOCK` fixe la couverture initiale ; `CONFIRMATIONS` fixe la profondeur de finalité, pas le retard d'affichage. Un seul indexeur par base (`INDEXER_LOCK_ID`). La reprise refuse une autre chaîne, un autre genesis ou une couverture différente. Si Anvil est recréé, utiliser une nouvelle base ou restaurer la chaîne d'origine. **`npm run db:reset` efface tout le schéma public de la base ciblée.**
 
 ## Tests et vérifications
 
-Utiliser une **base de test distincte** (ici `explorer_test`, à créer au préalable). Les tests de l'indexeur utilisent des schémas temporaires et lancent leurs propres instances `anvil` (Foundry dans le `PATH` ou `ANVIL_BIN`). Les tests navigateur nécessitent Chromium, `psql` et les ports 4000 et 4173 libres.
+Les tests API et navigateur recréent à chaque exécution une **base distincte** (`explorer_test`, ou `TEST_DATABASE_URL`, suffixe `_test` obligatoire) : la base de la démo n’est jamais modifiée. Les tests de l'indexeur utilisent des schémas temporaires et lancent leurs propres instances `anvil` (Foundry dans le `PATH` ou `ANVIL_BIN`). Les tests navigateur nécessitent Chromium et les ports 4000 et 4173 libres.
 
 ```bash
-export DATABASE_URL=postgres://explorer:explorer@127.0.0.1:5432/explorer_test
 npm run typecheck
 npm run test -w @p33/shared
 npm run test -w @p33/contracts
 npm run test -w @p33/indexer
-npm run db:fixtures
 npm run test -w @p33/api
+npm run test -w @p33/web
 npm run build -w @p33/web
 npx playwright install chromium
 npm run test -w @p33/e2e

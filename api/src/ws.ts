@@ -7,6 +7,12 @@ import type { Queryable } from "./db.js";
 import { requireChainState } from "./db.js";
 import { blockSummary, rawLog, txSummary } from "./mappers.js";
 
+/**
+ * Au plus autant de blocs annoncés un par un. Chaque message fait déjà recharger les
+ * listes aux clients : après un gros rattrapage, les derniers blocs suffisent.
+ */
+const MAX_LIVE_BLOCKS = 20;
+
 interface Tip {
   number: number;
   hash: string;
@@ -85,7 +91,7 @@ export function registerWs(
         `SELECT number, hash, parent_hash, timestamp, miner, gas_limit, gas_used,
                 base_fee_per_gas, transaction_count
            FROM blocks WHERE number > $1 ORDER BY number ASC`,
-        [previous.number],
+        [Math.max(previous.number, tip.number - MAX_LIVE_BLOCKS)],
       );
       for (const row of blocks.rows) {
         const block: BlockSummary = blockSummary(row);
@@ -127,6 +133,8 @@ export function registerWs(
 
   void app.register(websocket).after(() => {
     app.get("/ws", { websocket: true }, (socket) => {
+      // Sans visiteur, le tip n'est plus suivi : le premier arrivé repart du présent.
+      if (clients.size === 0) lastTip = null;
       clients.add(socket);
       ensureTimer();
       void (async () => {

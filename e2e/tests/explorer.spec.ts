@@ -1,9 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
+import { testDatabaseUrl } from "../../db/test-database.mjs";
 import { expectNoErrors, trackErrors } from "../helpers.js";
 
-const DATABASE_URL =
-  process.env.DATABASE_URL ?? "postgres://explorer:explorer@127.0.0.1:5432/explorer";
+const DATABASE_URL = testDatabaseUrl();
 
 const ALICE = "0xa1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1";
 const ITEMS_CONTRACT = "0xc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1";

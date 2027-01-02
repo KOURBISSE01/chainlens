@@ -3,8 +3,7 @@ import type { Address, Hex, Page, TxSummary } from "@p33/shared";
 import type { Config } from "../config.js";
 import type { Queryable } from "../db.js";
 import { requireChainState } from "../db.js";
-import { ApiError } from "../errors.js";
-import { decodeCursor, cursorInt } from "../cursor.js";
+import { cursorInt, resolveCursor } from "../cursor.js";
 import { pageOf, parseLimit, txSummary } from "../mappers.js";
 import { parseAddress, singleQuery } from "../validate.js";
 
@@ -24,10 +23,7 @@ export function registerAddressRoutes(
     const cursorRaw = singleQuery(query.cursor, "cursor");
     let before: { block: number; index: number } | null = null;
     if (cursorRaw !== undefined && cursorRaw !== "") {
-      const cursor = decodeCursor(cursorRaw);
-      if (cursor.a !== anchor) {
-        throw new ApiError("REFRESH_REQUIRED", "la chaîne a avancé, recharger la liste");
-      }
+      const cursor = await resolveCursor(db, cursorRaw);
       before = { block: cursorInt(cursor, "b"), index: cursorInt(cursor, "i") };
     }
 

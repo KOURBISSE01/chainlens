@@ -19,14 +19,14 @@
     "test": "npm run test --workspaces --if-present",
     "indexer": "npm run start -w @p33/indexer --",
     "indexer:once": "npm run start -w @p33/indexer -- --once",
-    "demo": "bash db/demo.sh",
+    "demo": "node db/demo.mjs",
     "api:dev": "npm run dev -w @p33/api",
     "web:dev": "npm run dev -w @p33/web",
     "chain:up": "docker compose up -d chain",
     "db:up": "docker compose up -d postgres",
-    "db:migrate": "bash db/migrate.sh",
-    "db:reset": "bash db/migrate.sh --reset",
-    "db:fixtures": "bash db/migrate.sh --fixtures",
+    "db:migrate": "node db/migrate.mjs",
+    "db:reset": "node db/migrate.mjs --reset",
+    "db:fixtures": "node db/migrate.mjs --fixtures",
     "fixtures:gen": "node db/fixtures.gen.mjs > db/fixtures.sql"
   },
   "devDependencies": {

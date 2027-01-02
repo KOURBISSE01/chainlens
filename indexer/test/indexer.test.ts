@@ -108,7 +108,9 @@ it("rattrape les blocs, conserve les wei exacts, les statuts et les logs, puis r
 
   const indexer = await start();
   expect(await indexer.sync()).toBe(4);
+  await db.query("UPDATE chain_state SET last_sync_at = 'epoch'");
   expect(await indexer.sync()).toBe(0);
+  expect(await rows("SELECT last_sync_at > now() - interval '1 minute' AS fresh FROM chain_state")).toEqual([{ fresh: true }]);
   expect(await rows("SELECT number, transaction_count FROM blocks ORDER BY number")).toEqual([
     { number: "0", transaction_count: 0 },
     { number: "1", transaction_count: 1 },

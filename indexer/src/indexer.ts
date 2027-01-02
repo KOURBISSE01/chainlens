@@ -99,6 +99,9 @@ async function synchronize(db: Client, rpc: PublicClient, config: Config, signal
   } else if (height >= head && (state.observed_head !== String(head) || anchor !== state.anchor_hash ||
       state.last_finalized_number !== (finalized(height)?.toString() ?? null))) {
     await saveTip(height, parent);
+  } else if (height >= head) {
+    // Chaîne au repos : noter la vérification, sinon le site annoncerait des données arrêtées.
+    await db.query("UPDATE chain_state SET last_sync_at = now() WHERE id = 1");
   }
 
   let written = 0;

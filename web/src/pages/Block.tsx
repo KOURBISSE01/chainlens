@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { checksum, formatDate, formatGwei, gasPercent, shortHex } from "../lib/format";
 import { TxTable } from "../components/tables";
 import { Card, ErrorState, Loading } from "../components/ui";
@@ -110,7 +111,7 @@ export function BlockPage(): JSX.Element {
           <div className="mt-4 flex justify-center">
             <button
               type="button"
-              onClick={() => void txs.fetchNextPage()}
+              onClick={() => void loadMore(txs)}
               disabled={txs.isFetchingNextPage}
               className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
             >

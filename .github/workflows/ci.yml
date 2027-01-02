@@ -22,6 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run test --workspace @p33/shared
+      - run: npm run test --workspace @p33/web
       - run: npm run build --workspace @p33/web
 
   contracts:
@@ -67,9 +68,9 @@ jobs:
           cache: npm
       - run: npm ci
       - name: appliquer les migrations
-        run: bash db/migrate.sh
+        run: npm run db:migrate
       - name: idempotence (deuxième passage)
-        run: bash db/migrate.sh
+        run: npm run db:migrate
       - uses: foundry-rs/foundry-toolchain@v1
         with:
           version: v1.7.1
@@ -85,8 +86,6 @@ jobs:
           test "$(psql "$DATABASE_URL" -Atc "SELECT count(*) FROM transactions WHERE status='reverted'")" = 2
           test "$(psql "$DATABASE_URL" -Atc 'SELECT count(*) FROM logs')" = 22
           test "$(psql "$DATABASE_URL" -Atc 'SELECT count(*) FROM contract_abis')" = 1
-      - name: charger les fixtures
-        run: psql -v ON_ERROR_STOP=1 -X -q -f db/fixtures.sql
       - name: tests d'intégration API
         run: npm run test --workspace @p33/api
 

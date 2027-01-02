@@ -4,7 +4,7 @@ import type { Config } from "../config.js";
 import type { Queryable } from "../db.js";
 import { requireChainState } from "../db.js";
 import { ApiError } from "../errors.js";
-import { decodeCursor, cursorInt } from "../cursor.js";
+import { cursorInt, resolveCursor } from "../cursor.js";
 import { blockSummary, parseLimit, txSummary, pageOf } from "../mappers.js";
 import { parseBlockNumber, singleQuery } from "../validate.js";
 
@@ -39,10 +39,7 @@ export function registerBlockRoutes(
     const cursorRaw = singleQuery(query.cursor, "cursor");
     let before: number | null = null;
     if (cursorRaw !== undefined && cursorRaw !== "") {
-      const cursor = decodeCursor(cursorRaw);
-      if (cursor.a !== anchor) {
-        throw new ApiError("REFRESH_REQUIRED", "la chaîne a avancé, recharger la liste");
-      }
+      const cursor = await resolveCursor(db, cursorRaw);
       before = cursorInt(cursor, "n");
     }
 
@@ -107,10 +104,7 @@ export function registerBlockRoutes(
     const cursorRaw = singleQuery(query.cursor, "cursor");
     let after: number | null = null;
     if (cursorRaw !== undefined && cursorRaw !== "") {
-      const cursor = decodeCursor(cursorRaw);
-      if (cursor.a !== anchor) {
-        throw new ApiError("REFRESH_REQUIRED", "la chaîne a avancé, recharger la liste");
-      }
+      const cursor = await resolveCursor(db, cursorRaw);
       after = cursorInt(cursor, "i");
     }
     const result =

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import type { RawLog } from "@p33/shared";
 import { api, type EventFilters } from "../lib/api";
+import { loadMore } from "../lib/pagination";
 import { shortHex } from "../lib/format";
 import { Card, Empty, ErrorState, Loading } from "./ui";
 import { Link } from "react-router-dom";
@@ -154,7 +155,7 @@ export function EventTable({
         <div className="mt-4 flex justify-center">
           <button
             type="button"
-            onClick={() => void query.fetchNextPage()}
+            onClick={() => void loadMore(query)}
             disabled={query.isFetchingNextPage}
             className="rounded-md border border-slate-300 px-4 py-1.5 text-sm hover:bg-slate-50 disabled:opacity-50"
           >
